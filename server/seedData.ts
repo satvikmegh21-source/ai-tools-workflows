@@ -1025,7 +1025,7 @@ export const SEED_TOOLS: SeedToolEntry[] = [
         {
           label: 'Product Walkthrough Script',
           prompt_text:
-            'Welcome to IndexAI. Let’s walk through how to find the right model, test starter prompts, and ship faster—in under sixty seconds.',
+            'Welcome to KoshAI. Let’s walk through how to find the right model, test starter prompts, and ship faster—in under sixty seconds.',
         },
         {
           label: 'Sound Effect Prompt',
@@ -1169,7 +1169,7 @@ export const SEED_TOOLS: SeedToolEntry[] = [
         {
           label: 'CLI Transcription with Jargon',
           prompt_text:
-            'whisper interview.mp4 --model turbo --language en --output_format srt --initial_prompt "IndexAI, TypeScript, Zod, SQLite, Tailwind"',
+            'whisper interview.mp4 --model turbo --language en --output_format srt --initial_prompt "KoshAI, TypeScript, Zod, SQLite, Tailwind"',
         },
         {
           label: 'Python faster-whisper Snippet',

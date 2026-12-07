@@ -89,8 +89,8 @@ export function clampMetaLength(text: string, min: number, max: number): string 
 export function buildHomeFaqs(totalTools: number): FaqEntry[] {
   return [
     {
-      question: 'What is IndexAI and how are AI tools reviewed?',
-      answer: `IndexAI is a curated directory of ${totalTools} practical AI tools paired with step-by-step setup guides and copy-ready prompts. Every listing is hands-on tested for real input/output behavior, pricing limits, and workflow reliability.`,
+      question: 'What is KoshAI and how are AI tools reviewed?',
+      answer: `KoshAI is a curated directory of ${totalTools} practical AI tools paired with step-by-step setup guides and copy-ready prompts. Every listing is hands-on tested for real input/output behavior, pricing limits, and workflow reliability.`,
     },
     {
       question: 'Are the AI tools in this directory free to use?',
@@ -103,7 +103,7 @@ export function buildHomeFaqs(totalTools: number): FaqEntry[] {
         'Open any tool guide, review the setup steps, and click Copy prompt on a starter template. Replace the bracketed placeholders with your own code, documents, or parameters before running.',
     },
     {
-      question: 'Who curates and maintains the IndexAI workflow guides?',
+      question: 'Who curates and maintains the KoshAI workflow guides?',
       answer:
         'All workflow guides are researched, tested, and maintained by Satvik, a B.Tech Computer Science student and AI builder documenting reproducible engineering and creative workflows.',
     },
@@ -222,7 +222,7 @@ export function buildPersonJsonLd(baseUrl: string): Record<string, unknown> {
     name: 'Satvik',
     jobTitle: 'B.Tech CS Student & AI Builder',
     description:
-      'Curator and technical reviewer behind IndexAI, testing AI coding assistants, LLMs, and creative pipelines on reproducible developer workflows.',
+      'Curator and technical reviewer behind KoshAI, testing AI coding assistants, LLMs, and creative pipelines on reproducible developer workflows.',
     url: `${baseUrl}/about`,
     knowsAbout: [
       'Large Language Models',
@@ -234,7 +234,7 @@ export function buildPersonJsonLd(baseUrl: string): Record<string, unknown> {
 }
 
 export function buildHomeSeo(baseUrl: string, totalTools: number): SeoMetadata {
-  const title = 'IndexAI: Curated AI Tools Directory & Playbooks';
+  const title = 'KoshAI: Curated AI Tools Directory & Playbooks';
   const description = clampMetaLength(
     `Browse ${totalTools} hands-on tested AI tools across 7 categories with step-by-step setup playbooks, real limitations, and copy-ready starter prompts.`,
     140,
@@ -251,7 +251,7 @@ export function buildHomeSeo(baseUrl: string, totalTools: number): SeoMetadata {
       {
         '@context': 'https://schema.org',
         '@type': 'WebSite',
-        name: 'IndexAI',
+        name: 'KoshAI',
         url: `${baseUrl}/`,
         description,
       },
@@ -267,7 +267,7 @@ export function buildCategorySeo(
 ): SeoMetadata {
   const catSlug = categoryToSlug(category);
   const title = clampMetaLength(
-    `${category} AI Tools: Guides & Prompts | IndexAI`,
+    `${category} AI Tools: Guides & Prompts | KoshAI`,
     45,
     60,
   );
@@ -303,7 +303,7 @@ export function buildToolSeo(
 ): SeoMetadata {
   const catSlug = categoryToSlug(tool.category);
   const title = clampMetaLength(
-    `${tool.name}: How to Use, Prompts & Guide | IndexAI`,
+    `${tool.name}: How to Use, Prompts & Guide | KoshAI`,
     45,
     60,
   );
@@ -332,9 +332,9 @@ export function buildToolSeo(
 }
 
 export function buildAboutSeo(baseUrl: string): SeoMetadata {
-  const title = 'About IndexAI: Review Methodology & Curator Bio';
+  const title = 'About KoshAI: Review Methodology & Curator Bio';
   const description = clampMetaLength(
-    'Meet Satvik, B.Tech CS student and AI builder behind IndexAI. Learn our hands-on review methodology, testing criteria, and editorial standards.',
+    'Meet Satvik, B.Tech CS student and AI builder behind KoshAI. Learn our hands-on review methodology, testing criteria, and editorial standards.',
     140,
     155,
   );
@@ -357,9 +357,9 @@ export function buildAboutSeo(baseUrl: string): SeoMetadata {
 
 export function buildDashboardSeo(): SeoMetadata {
   return {
-    title: 'Library Workspace & Settings | IndexAI',
+    title: 'Library Workspace & Settings | KoshAI',
     description:
-      'Manage your IndexAI workspace profile, appearance theme, and quick tool links.',
+      'Manage your KoshAI workspace profile, appearance theme, and quick tool links.',
     canonicalPath: '/dashboard',
     ogType: 'website',
     robots: 'noindex, nofollow',
@@ -369,8 +369,8 @@ export function buildDashboardSeo(): SeoMetadata {
 
 export function buildAdminSeo(path: string = '/admin'): SeoMetadata {
   return {
-    title: 'Admin Console | IndexAI',
-    description: 'Private editorial administration for IndexAI Directory.',
+    title: 'Admin Console | KoshAI',
+    description: 'Private editorial administration for KoshAI Directory.',
     canonicalPath: path,
     ogType: 'website',
     robots: 'noindex, nofollow',
@@ -380,9 +380,9 @@ export function buildAdminSeo(path: string = '/admin'): SeoMetadata {
 
 export function buildNotFoundSeo(path: string): SeoMetadata {
   return {
-    title: 'Page Not Found (404) | IndexAI Directory',
+    title: 'Page Not Found (404) | KoshAI Directory',
     description:
-      'The requested AI tool guide or page could not be found. Search the IndexAI directory or browse curated AI categories.',
+      'The requested AI tool guide or page could not be found. Search the KoshAI directory or browse curated AI categories.',
     canonicalPath: path,
     ogType: 'website',
     robots: 'noindex, follow',

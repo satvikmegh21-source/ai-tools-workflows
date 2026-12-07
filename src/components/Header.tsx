@@ -29,7 +29,7 @@ const LazyCommandSearchDialog = lazy(() =>
   })),
 );
 
-const GITHUB_URL = 'https://github.com/satvikmegh21-source?tab=repositories';
+const GITHUB_URL = 'https://github.com/satvikmegh21-source/ai-tools-workflows';
 
 interface HeaderProps {
   searchQuery: string;
@@ -155,7 +155,7 @@ export function Header({
                 </svg>
               </span>
               <span className="text-base font-bold tracking-tight text-[var(--ink-primary)] sm:text-lg">
-                IndexAI
+                KoshAI
               </span>
             </Link>
 
@@ -516,7 +516,7 @@ export function Header({
                 >
                   <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
                 </svg>
-                <span className="text-base font-bold tracking-tight">IndexAI</span>
+                <span className="text-base font-bold tracking-tight">KoshAI</span>
               </Link>
               <button
                 type="button"

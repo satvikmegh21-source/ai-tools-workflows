@@ -17,7 +17,7 @@ describe('AI Tools Directory API', () => {
   before(async () => {
     toolDb = await createToolDatabase(':memory:');
     const app = createApp(toolDb);
-    process.env.ADMIN_EMAIL = 'curator@indexai.test';
+    process.env.ADMIN_EMAIL = 'curator@koshai.test';
     process.env.ADMIN_PASSWORD = 'super-secret-test-password';
     process.env.ADMIN_SESSION_SECRET = 'test-session-secret-key-0123456789';
     await new Promise<void>((resolve) => {
@@ -177,7 +177,7 @@ describe('AI Tools Directory API', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: 'curator@indexai.test',
+        email: 'curator@koshai.test',
         password: 'wrong-password',
       }),
     });
@@ -188,14 +188,14 @@ describe('AI Tools Directory API', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: 'curator@indexai.test',
+        email: 'curator@koshai.test',
         password: 'super-secret-test-password',
       }),
     });
     assert.equal(loginRes.status, 200);
     const loginBody = await loginRes.json();
     assert.equal(loginBody.isAdmin, true);
-    assert.equal(loginBody.email, 'curator@indexai.test');
+    assert.equal(loginBody.email, 'curator@koshai.test');
 
     const setCookie = loginRes.headers.get('set-cookie');
     assert.ok(setCookie, 'Expected Set-Cookie header on admin login');
@@ -209,7 +209,7 @@ describe('AI Tools Directory API', () => {
     assert.equal(meRes.status, 200);
     const meBody = await meRes.json();
     assert.equal(meBody.isAdmin, true);
-    assert.equal(meBody.email, 'curator@indexai.test');
+    assert.equal(meBody.email, 'curator@koshai.test');
 
     // Invalid payload as admin returns 400
     const invalidRes = await fetch(`${baseUrl}/api/tools`, {

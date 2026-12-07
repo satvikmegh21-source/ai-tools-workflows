@@ -61,7 +61,7 @@ export function Footer({ onOpenSubmitModal, totalTools = 0 }: FooterProps) {
           <div className="flex flex-col items-start lg:col-span-5 lg:pr-8">
             <div className="mb-4 flex items-center gap-2 font-mono-code text-[11px] font-semibold tracking-widest text-[var(--ink-muted)] uppercase">
               <span>{'//'}</span>
-              <span>IndexAI Directory</span>
+              <span>KoshAI Directory</span>
             </div>
 
             <p className="text-2xl font-semibold tracking-tight text-balance text-[var(--ink-primary)] sm:text-3xl">
@@ -223,12 +223,12 @@ export function Footer({ onOpenSubmitModal, totalTools = 0 }: FooterProps) {
           </div>
 
           <span className="font-mono-code text-[11px] tracking-widest text-[var(--ink-muted)] uppercase">
-            {'[ INDEXAI ]'}
+            {'[ KOSHAI ]'}
           </span>
         </div>
 
         <div className="flex flex-col items-center justify-between gap-3 pt-6 text-xs text-[var(--ink-muted)] sm:flex-row">
-          <p>&copy; 2026 IndexAI Directory &amp; Workflow Guides.</p>
+          <p>&copy; 2026 KoshAI Directory &amp; Workflow Guides.</p>
           <p>
             Press{' '}
             <kbd className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] px-1.5 py-0.5 font-mono-code text-[10px] text-[var(--ink-primary)]">

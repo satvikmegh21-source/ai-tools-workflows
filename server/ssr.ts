@@ -67,7 +67,7 @@ export function buildHeadTags(seo: SeoMetadata, baseUrl: string): string {
     `<meta property="og:description" content="${escapeHtml(seo.description)}" />`,
     `<meta property="og:type" content="${escapeHtml(seo.ogType)}" />`,
     `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`,
-    `<meta property="og:site_name" content="IndexAI" />`,
+    `<meta property="og:site_name" content="KoshAI" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escapeHtml(seo.title)}" />`,
     `<meta name="twitter:description" content="${escapeHtml(seo.description)}" />`,

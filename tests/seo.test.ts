@@ -130,7 +130,7 @@ describe('Technical SEO, SSR & Crawlability', () => {
     const html = await res.text();
 
     assert.equal(countH1Tags(html), 1);
-    assert.match(html, /About IndexAI &amp; Our Review Methodology/);
+    assert.match(html, /About KoshAI &amp; Our Review Methodology/);
     assert.match(html, /<link rel="canonical" href="http:\/\/localhost:3001\/about" \/>/);
 
     const schemas = extractJsonLdBlocks(html);

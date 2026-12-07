@@ -4,7 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { createRateLimiter } from './middleware/security';
 
-const COOKIE_NAME = 'indexai_admin_session';
+const COOKIE_NAME = 'koshai_admin_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 
 const EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');

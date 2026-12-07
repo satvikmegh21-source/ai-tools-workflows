@@ -403,7 +403,7 @@ export function DirectoryPage({
         <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
           <img
             src={HERO_BG_IMAGE}
-            alt="Nature landscape backdrop for IndexAI curated AI directory"
+            alt="Nature landscape backdrop for KoshAI curated AI directory"
             width={1920}
             height={1080}
             fetchPriority="high"

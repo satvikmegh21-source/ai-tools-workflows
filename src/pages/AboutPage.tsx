@@ -79,10 +79,10 @@ export function AboutPage({
               {'//'} Editorial Standards &amp; Methodology
             </p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--ink-primary)] sm:text-4xl">
-              About IndexAI &amp; Our Review Methodology
+              About KoshAI &amp; Our Review Methodology
             </h1>
             <p className="mt-4 text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
-              IndexAI exists to replace vague AI tool roundups with practical engineering documentation. Instead of listing hundreds of unverified wrappers, every indexed platform includes exact setup steps, copy-ready starter prompts, pricing transparency, and real failure modes.
+              KoshAI exists to replace vague AI tool roundups with practical engineering documentation. Instead of listing hundreds of unverified wrappers, every indexed platform includes exact setup steps, copy-ready starter prompts, pricing transparency, and real failure modes.
             </p>
           </section>
         </div>
@@ -115,10 +115,10 @@ export function AboutPage({
                     </span>
                   </div>
                   <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
-                    I build full-stack web applications, local LLM tooling, and developer automation workflows while completing my B.Tech in Computer Science. IndexAI started as my personal field notebook tracking which models and tools hold up under real codebase constraints, latency budgets, and repeatable prompt structures.
+                    I build full-stack web applications, local LLM tooling, and developer automation workflows while completing my B.Tech in Computer Science. KoshAI started as my personal field notebook tracking which models and tools hold up under real codebase constraints, latency budgets, and repeatable prompt structures.
                   </p>
                   <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
-                    <strong>Editorial Independence:</strong> IndexAI accepts zero paid placements, affiliate rankings, or sponsored badges. Pricing tags (Free, Freemium, Paid, Open Source) reflect actual public access tiers at the time of testing.
+                    <strong>Editorial Independence:</strong> KoshAI accepts zero paid placements, affiliate rankings, or sponsored badges. Pricing tags (Free, Freemium, Paid, Open Source) reflect actual public access tiers at the time of testing.
                   </p>
                 </div>
               </div>

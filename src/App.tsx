@@ -35,7 +35,7 @@ const LazyEditProfileModal = lazy(() =>
   })),
 );
 
-const UPVOTE_STORAGE_KEY = 'indexai_upvoted_slugs';
+const UPVOTE_STORAGE_KEY = 'koshai_upvoted_slugs';
 
 export function AppShell({ initialData }: { initialData?: InitialRouteData }) {
   const navigate = useNavigate();

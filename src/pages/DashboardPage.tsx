@@ -190,7 +190,7 @@ export function DashboardPage({ onOpenSubmitModal }: DashboardPageProps) {
               </span>
               <div>
                 <span className="block font-mono-code text-xs font-bold tracking-widest uppercase">
-                  IndexAI
+                  KoshAI
                 </span>
                 <span className="block text-[10px] text-[var(--ink-muted)]">
                   Library Dashboard
@@ -443,7 +443,7 @@ export function DashboardPage({ onOpenSubmitModal }: DashboardPageProps) {
               <p className="font-mono-code text-[11px] font-semibold tracking-widest text-[var(--ink-muted)] uppercase">
                 {profile.fullName
                   ? `Welcome back, ${profile.fullName}`
-                  : 'Welcome to IndexAI'}
+                  : 'Welcome to KoshAI'}
               </p>
               <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--ink-primary)]">
                 {section === 'overview' && 'AI Library Workspace'}
@@ -861,7 +861,7 @@ export function DashboardPage({ onOpenSubmitModal }: DashboardPageProps) {
                   Website Theme
                 </h2>
                 <p className="mt-1 text-xs text-[var(--ink-muted)]">
-                  Choose the appearance applied across the entire IndexAI site and dashboard.
+                  Choose the appearance applied across the entire KoshAI site and dashboard.
                 </p>
 
                 <div className="mt-5 grid grid-cols-3 gap-3">

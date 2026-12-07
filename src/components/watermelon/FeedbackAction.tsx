@@ -52,7 +52,7 @@ export function FeedbackAction({ message, onRetry }: FeedbackActionProps) {
                   : 'text-red-600 dark:text-red-400'
               }`}
             >
-              {retrying ? 'Reconnecting to IndexAI...' : message}
+              {retrying ? 'Reconnecting to KoshAI...' : message}
             </span>
           </motion.div>
 

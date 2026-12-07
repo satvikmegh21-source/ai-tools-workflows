@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { parseCookies } from '../auth';
 
-const VOTE_COOKIE_NAME = 'indexai_votes';
+const VOTE_COOKIE_NAME = 'koshai_votes';
 const VOTE_COOKIE_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 const EPHEMERAL_VOTE_SECRET = crypto.randomBytes(32).toString('hex');
 

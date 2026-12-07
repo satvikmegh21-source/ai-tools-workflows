@@ -26,8 +26,8 @@ export interface SiteSettings {
   compactCards: boolean;
 }
 
-const PROFILE_STORAGE_KEY = 'indexai_user_profile';
-const SETTINGS_STORAGE_KEY = 'indexai_site_settings';
+const PROFILE_STORAGE_KEY = 'koshai_user_profile';
+const SETTINGS_STORAGE_KEY = 'koshai_site_settings';
 
 const DEFAULT_PROFILE: ProfileData = {
   fullName: '',

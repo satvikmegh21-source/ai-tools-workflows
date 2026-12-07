@@ -36,7 +36,7 @@ function resolveSystemTheme(): ResolvedTheme {
 export function ThemeProvider({
   children,
   defaultTheme = 'light',
-  storageKey = 'indexai_theme',
+  storageKey = 'koshai_theme',
 }: ThemeProviderProps) {
   // Initialize deterministically for SSR/hydration parity; sync from localStorage on mount.
   const [theme, setThemeState] = useState<ThemeMode>(defaultTheme);

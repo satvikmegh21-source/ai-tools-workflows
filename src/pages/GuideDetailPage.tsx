@@ -270,7 +270,7 @@ export function GuideDetailPage({
             Back to AI Directory
           </Link>
 
-          {tool && <InlineShareToast label={`indexai/guide/${tool.slug}`} />}
+          {tool && <InlineShareToast label={`koshai/guide/${tool.slug}`} />}
         </div>
 
         {loading ? (

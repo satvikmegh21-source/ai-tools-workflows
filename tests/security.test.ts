@@ -117,7 +117,7 @@ describe('Application Security Controls', () => {
     });
     assert.equal(first.status, 200);
     const cookie = (first.headers.get('set-cookie') || '').split(';')[0];
-    assert.ok(cookie.startsWith('indexai_votes='));
+    assert.ok(cookie.startsWith('koshai_votes='));
 
     const dup = await fetch(`${baseUrl}/api/tools/claude-sonnet/upvote`, {
       method: 'POST',

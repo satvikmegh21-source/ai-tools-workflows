@@ -360,7 +360,7 @@ export function AdminPage({
             </span>
             <div>
               <h1 className="text-sm font-semibold text-[var(--ink-primary)] sm:text-base">
-                IndexAI Admin Console
+                KoshAI Admin Console
               </h1>
               <p className="text-[11px] text-[var(--ink-muted)]">
                 Signed in as {auth.email || auth.username}

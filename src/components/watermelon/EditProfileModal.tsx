@@ -105,7 +105,7 @@ export const EditProfileModal: React.FC<EditProfileProps> = ({
                     Edit your profile
                   </h2>
                   <p className="text-xs text-[var(--ink-muted)]">
-                    Personalize your IndexAI workspace identity
+                    Personalize your KoshAI workspace identity
                   </p>
                 </div>
                 <button
