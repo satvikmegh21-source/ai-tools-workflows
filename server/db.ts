@@ -307,11 +307,27 @@ function parsePostgresConnectionMeta(
   }
 }
 
-async function ensurePostgresSchema(connectionString: string): Promise<void> {
-  const migrationPool = new Pool({
+function buildPgPoolConfig(connectionString: string, max: number) {
+  const lower = connectionString.toLowerCase();
+  const isLocal =
+    lower.includes('localhost') ||
+    lower.includes('127.0.0.1') ||
+    lower.includes('@db:');
+  const hasExplicitSslMode = lower.includes('sslmode=');
+
+  return {
     connectionString,
-    max: 1,
-  });
+    max,
+    connectionTimeoutMillis: 10000,
+    idleTimeoutMillis: 20000,
+    ...(isLocal || hasExplicitSslMode
+      ? {}
+      : { ssl: { rejectUnauthorized: false } }),
+  };
+}
+
+async function ensurePostgresSchema(connectionString: string): Promise<void> {
+  const migrationPool = new Pool(buildPgPoolConfig(connectionString, 1));
 
   try {
     await migrationPool.query(`
@@ -482,10 +498,8 @@ async function createPostgresToolDatabase(
   const connInfo = parsePostgresConnectionMeta(connectionString);
   await ensurePostgresSchema(migrationConnectionString || connectionString);
 
-  const pool = new Pool({
-    connectionString,
-    max: 10,
-  });
+  const poolMax = process.env.VERCEL ? 5 : 10;
+  const pool = new Pool(buildPgPoolConfig(connectionString, poolMax));
 
   const initClient = await pool.connect();
   try {

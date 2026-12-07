@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import vercelHandler from '../api/index';
 import { createToolDatabase, type ToolDatabase } from '../server/db';
 import { createApp } from '../server/index';
 import {
@@ -11,7 +14,11 @@ import {
   safeParseJsonPayload,
   syncAgentsFromFreeRegistries,
 } from '../server/services/agentSyncService';
-import { ApiClientError, parseJsonResponse } from '../src/api/client';
+import {
+  ApiClientError,
+  normalizeToolsListResponse,
+  parseJsonResponse,
+} from '../src/api/client';
 
 describe('AI Tools Directory API', () => {
   let toolDb: ToolDatabase;
@@ -583,5 +590,80 @@ Multi-agent
     assert.match(partialResilientSync.sources[0].error ?? '', /non-JSON response/i);
     assert.equal(partialResilientSync.sources[1].ok, true);
     assert.equal(partialResilientSync.sources[2].ok, false);
+  });
+
+  it('normalizes array/{tools}/{data} payloads, rejects HTTP 200 HTML index.html, and validates Vercel config', async () => {
+    const sampleTool = {
+      id: '1',
+      slug: 'sample-tool',
+      name: 'Sample Tool',
+      tagline: 'Sample AI tool tagline for testing',
+      description: 'Sample AI tool description for testing normalization.',
+      category: 'Productivity' as const,
+      pricing_model: 'Free' as const,
+      official_url: 'https://example.com',
+      logo_url: null,
+      is_featured: false,
+      upvotes_count: 0,
+      created_at: new Date().toISOString(),
+    };
+
+    const fromArray = normalizeToolsListResponse([sampleTool], '/api/tools', 12);
+    assert.equal(fromArray.tools.length, 1);
+    assert.equal(fromArray.pagination.total, 1);
+    assert.equal(fromArray.categoryCounts.All, 1);
+
+    const fromDataObj = normalizeToolsListResponse(
+      { data: [sampleTool] },
+      '/api/tools',
+      12,
+    );
+    assert.equal(fromDataObj.tools.length, 1);
+    assert.equal(fromDataObj.tools[0].slug, 'sample-tool');
+
+    const html200Res = new Response('<!doctype html><html><body>SPA</body></html>', {
+      status: 200,
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    });
+    await assert.rejects(
+      () => parseJsonResponse(html200Res, '/api/tools', 'Failed to fetch tools'),
+      (err: unknown) => {
+        assert.ok(err instanceof ApiClientError);
+        assert.equal(err.status, 200);
+        assert.match(err.message, /HTML response/);
+        assert.match(err.message, /\/api\/tools/);
+        return true;
+      },
+    );
+
+    // Verify GET /api/tools Content-Type & JSON structure
+    const liveToolsRes = await fetch(`${baseUrl}/api/tools?limit=5`);
+    assert.equal(liveToolsRes.status, 200);
+    assert.match(
+      liveToolsRes.headers.get('content-type') ?? '',
+      /application\/json/i,
+    );
+
+    // Verify vercel.json & Vercel handler export
+    const vercelConfigPath = path.resolve(process.cwd(), 'vercel.json');
+    const vercelConfig = JSON.parse(fs.readFileSync(vercelConfigPath, 'utf8')) as {
+      outputDirectory: string;
+      rewrites: Array<{ source: string; destination: string }>;
+    };
+    assert.equal(vercelConfig.outputDirectory, 'dist/client');
+    assert.ok(
+      vercelConfig.rewrites.some(
+        (r) => r.source === '/api/(.*)' && r.destination === '/api',
+      ),
+    );
+    const spaFallback = vercelConfig.rewrites.find(
+      (r) => r.destination === '/index.html',
+    );
+    assert.ok(spaFallback);
+    assert.ok(
+      !new RegExp(`^${spaFallback.source.replace(/^\//, '')}$`).test('api/tools'),
+      'SPA fallback must not capture /api/* paths',
+    );
+    assert.equal(typeof vercelHandler, 'function');
   });
 });

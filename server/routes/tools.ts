@@ -183,7 +183,8 @@ export function createToolsRouter(toolDb: ToolDatabase): Router {
 
     try {
       const result = await toolDb.listTools(parsed.data);
-      res.json(result);
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.status(200).json(result);
     } catch (err) {
       next(err);
     }
@@ -329,7 +330,8 @@ export function createAgentsRouter(toolDb: ToolDatabase): Router {
         ...parsed.data,
         entryType: 'agent',
       });
-      res.json({
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.status(200).json({
         ...result,
         agents: result.tools,
       });

@@ -133,6 +133,81 @@ export async function apiFetchJson<T>(
   return parseJsonResponse<T>(res, routePath, fallbackError);
 }
 
+export function normalizeToolsListResponse(
+  payload: unknown,
+  routePath = '/api/tools',
+  defaultLimit = 12,
+): ToolsListResponse {
+  if (Array.isArray(payload)) {
+    const tools = payload as Tool[];
+    return {
+      tools,
+      pagination: {
+        page: 1,
+        limit: tools.length || defaultLimit,
+        total: tools.length,
+        totalPages: 1,
+      },
+      categoryCounts: { All: tools.length },
+    };
+  }
+
+  if (payload && typeof payload === 'object') {
+    const record = payload as Record<string, unknown>;
+    const rawList = Array.isArray(record.tools)
+      ? (record.tools as Tool[])
+      : Array.isArray(record.agents)
+        ? (record.agents as Tool[])
+        : Array.isArray(record.data)
+          ? (record.data as Tool[])
+          : null;
+
+    if (rawList) {
+      const rawPag =
+        record.pagination && typeof record.pagination === 'object'
+          ? (record.pagination as Partial<ToolsListResponse['pagination']>)
+          : {};
+      const page =
+        typeof rawPag.page === 'number' && rawPag.page > 0 ? rawPag.page : 1;
+      const limit =
+        typeof rawPag.limit === 'number' && rawPag.limit > 0
+          ? rawPag.limit
+          : defaultLimit;
+      const total =
+        typeof rawPag.total === 'number' && rawPag.total >= 0
+          ? rawPag.total
+          : rawList.length;
+      const totalPages =
+        typeof rawPag.totalPages === 'number' && rawPag.totalPages > 0
+          ? rawPag.totalPages
+          : Math.max(1, Math.ceil(total / Math.max(1, limit)));
+
+      const rawCounts =
+        record.categoryCounts && typeof record.categoryCounts === 'object'
+          ? (record.categoryCounts as Record<string, number>)
+          : { All: total };
+
+      const rawEntryCounts =
+        record.entryCounts && typeof record.entryCounts === 'object'
+          ? (record.entryCounts as ToolsListResponse['entryCounts'])
+          : undefined;
+
+      return {
+        tools: rawList,
+        pagination: { page, limit, total, totalPages },
+        categoryCounts: rawCounts,
+        ...(rawEntryCounts ? { entryCounts: rawEntryCounts } : {}),
+      };
+    }
+  }
+
+  throw new ApiClientError(
+    `Unexpected API payload structure from ${routePath} (HTTP 200)`,
+    200,
+    routePath,
+  );
+}
+
 export async function fetchTools(
   params: ListToolsParams = {},
 ): Promise<ToolsListResponse> {
@@ -153,11 +228,12 @@ export async function fetchTools(
 
   const query = qs.toString();
   const routePath = `/api/tools${query ? `?${query}` : ''}`;
-  return apiFetchJson<ToolsListResponse>(
+  const raw = await apiFetchJson<unknown>(
     routePath,
     { signal: params.signal },
     'Failed to fetch tools',
   );
+  return normalizeToolsListResponse(raw, routePath, params.limit ?? 12);
 }
 
 export async function fetchAgents(
@@ -177,11 +253,12 @@ export async function fetchAgents(
 
   const query = qs.toString();
   const routePath = `/api/agents${query ? `?${query}` : ''}`;
-  return apiFetchJson<ToolsListResponse>(
+  const raw = await apiFetchJson<unknown>(
     routePath,
     { signal: params.signal },
     'Failed to fetch AI agents',
   );
+  return normalizeToolsListResponse(raw, routePath, params.limit ?? 12);
 }
 
 export async function fetchToolBySlug(

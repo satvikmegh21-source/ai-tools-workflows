@@ -1,8 +1,14 @@
 import fs from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cors from 'cors';
-import express, { type NextFunction, type Request, type Response } from 'express';
+import express, {
+  type Express,
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
 import { z } from 'zod';
 import { createAuthRouter } from './auth';
 import { createToolDatabase, type ToolDatabase } from './db';
@@ -242,11 +248,66 @@ export function createApp(toolDb: ToolDatabase) {
   return app;
 }
 
-const isMainModule =
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+const globalForApp = globalThis as typeof globalThis & {
+  __koshaiAppPromise?: Promise<Express>;
+};
 
-if (isMainModule) {
+export async function getServerApp(): Promise<Express> {
+  if (!globalForApp.__koshaiAppPromise) {
+    loadLocalEnv();
+    globalForApp.__koshaiAppPromise = createToolDatabase()
+      .then((toolDb) => createApp(toolDb))
+      .catch((err) => {
+        globalForApp.__koshaiAppPromise = undefined;
+        throw err;
+      });
+  }
+  return globalForApp.__koshaiAppPromise;
+}
+
+export async function handleServerlessRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  if (req.url && !req.url.startsWith('/api')) {
+    req.url = req.url.startsWith('/') ? `/api${req.url}` : `/api/${req.url}`;
+  }
+
+  try {
+    const app = await getServerApp();
+    app(
+      req as unknown as Request,
+      res as unknown as Response,
+    );
+  } catch (err) {
+    console.error('[serverless] Failed to handle API request:', err);
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(
+        JSON.stringify({
+          error: 'Database or server initialization failed.',
+        }),
+      );
+    }
+  }
+}
+
+export default handleServerlessRequest;
+
+function isDirectExecution(): boolean {
+  if (!process.argv[1] || process.env.VERCEL) return false;
+  try {
+    return (
+      path.resolve(process.argv[1]) ===
+      path.resolve(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function startLocalServer(): Promise<void> {
   loadLocalEnv();
   const port = Number.parseInt(process.env.PORT ?? '3001', 10);
   const toolDb = await createToolDatabase();
@@ -266,4 +327,8 @@ if (isMainModule) {
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+}
+
+if (isDirectExecution()) {
+  void startLocalServer();
 }
