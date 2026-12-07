@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { createRateLimiter } from './middleware/security';
 
 const COOKIE_NAME = 'koshai_admin_session';
-const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 
 const EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
 
@@ -25,7 +25,10 @@ function getExpectedCredentials(): { email: string; password: string } | null {
 function isSecureCookieRequest(req: Request): boolean {
   return (
     process.env.NODE_ENV === 'production' &&
-    (req.secure || process.env.COOKIE_SECURE === 'true')
+    (req.secure ||
+      req.headers['x-forwarded-proto'] === 'https' ||
+      Boolean(process.env.VERCEL) ||
+      process.env.COOKIE_SECURE === 'true')
   );
 }
 

@@ -1,4 +1,4 @@
-import type { CreateToolPayload } from '@shared/types';
+import type { CreateToolPayload } from '../shared/types';
 
 export interface SeedToolEntry extends CreateToolPayload {
   slug: string;

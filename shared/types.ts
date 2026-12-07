@@ -44,7 +44,7 @@ export const PRICING_MODELS = [
 
 export type PricingModel = (typeof PRICING_MODELS)[number];
 
-export type SortOption = 'popular' | 'newest';
+export type SortOption = 'popular' | 'newest' | 'name' | 'featured';
 
 export interface GuideStep {
   step_number: number;
@@ -104,6 +104,10 @@ export interface ToolWithGuide extends Tool {
 
 export interface ToolsListResponse {
   tools: Tool[];
+  items?: Tool[];
+  total?: number;
+  page?: number;
+  totalPages?: number;
   pagination: {
     page: number;
     limit: number;

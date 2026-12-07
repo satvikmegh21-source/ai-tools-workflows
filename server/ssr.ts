@@ -15,8 +15,8 @@ import {
   slugToCategory,
   type InitialRouteData,
   type SeoMetadata,
-} from '@shared/seo';
-import { TOOL_CATEGORIES } from '@shared/types';
+} from '../shared/seo';
+import { TOOL_CATEGORIES } from '../shared/types';
 import type { ToolDatabase } from './db';
 
 type RenderFn = (url: string, initialData: InitialRouteData) => string;

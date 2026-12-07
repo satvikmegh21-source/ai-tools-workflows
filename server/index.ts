@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { createAuthRouter } from './auth';
 import { createToolDatabase, type ToolDatabase } from './db';
 import {
+  asyncHandler,
   createRateLimiter,
   isTrustedCorsOrigin,
   securityHeadersMiddleware,
@@ -85,26 +86,31 @@ export function createApp(toolDb: ToolDatabase) {
   app.get('/api/health', async (_req, res) => {
     try {
       const db = await toolDb.ping();
-      res.json({
+      res.status(db.ok ? 200 : 503).json({
+        ok: db.ok,
+        db: db.ok,
         status: db.ok ? 'ok' : 'degraded',
         timestamp: new Date().toISOString(),
-        db,
+        details: db,
       });
     } catch (err) {
       console.error('Database health ping failed:', err);
       res.status(503).json({
+        ok: false,
+        db: false,
         status: 'error',
         timestamp: new Date().toISOString(),
-        db: {
-          ...toolDb.getConnectionInfo(),
-          ok: false,
-          error: 'Database health check failed',
-        },
+        error: 'Database health check failed',
       });
     }
   });
 
-  app.use('/api/auth', createAuthRouter());
+  const authRouter = createAuthRouter();
+  app.use('/api/auth', authRouter);
+  app.use('/api/admin/login', (req, res, next) => {
+    req.url = '/login';
+    authRouter(req, res, next);
+  });
   app.use('/api/admin', createAdminRouter(toolDb));
   app.use('/api/tools', createToolsRouter(toolDb));
   app.use('/api/agents', createAgentsRouter(toolDb));
@@ -113,13 +119,12 @@ export function createApp(toolDb: ToolDatabase) {
     email: z.string().trim().email('Please enter a valid email address').max(160),
   });
 
-  app.get('/api/subscribers/count', async (_req, res, next) => {
-    try {
+  app.get(
+    '/api/subscribers/count',
+    asyncHandler(async (_req, res) => {
       res.json({ total: await toolDb.getSubscriberCount() });
-    } catch (err) {
-      next(err);
-    }
-  });
+    }),
+  );
 
   const subscriberLimiter = createRateLimiter({
     windowMs: 15 * 60 * 1000,
@@ -128,27 +133,27 @@ export function createApp(toolDb: ToolDatabase) {
     message: 'Too many subscription attempts. Please try again later.',
   });
 
-  app.post('/api/subscribers', subscriberLimiter, async (req, res, next) => {
-    const parsed = subscriberSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({
-        error: parsed.error.issues[0]?.message || 'Valid email is required.',
-      });
-      return;
-    }
-    try {
+  app.post(
+    '/api/subscribers',
+    subscriberLimiter,
+    asyncHandler(async (req, res) => {
+      const parsed = subscriberSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Valid email is required.',
+        });
+        return;
+      }
       const result = await toolDb.addSubscriber(parsed.data.email);
       res.status(result.created ? 201 : 200).json(result);
-    } catch (err) {
-      next(err);
-    }
-  });
+    }),
+  );
 
-  app.use('/api', (_req, res) => {
+  app.use('/api', (req, res) => {
     res
       .status(404)
       .type('application/json; charset=utf-8')
-      .json({ error: 'API endpoint not found' });
+      .json({ error: 'API route not found', path: req.originalUrl });
   });
 
   app.get('/robots.txt', (req, res) => {
@@ -156,15 +161,14 @@ export function createApp(toolDb: ToolDatabase) {
     res.type('text/plain; charset=utf-8').send(buildRobotsTxt(baseUrl));
   });
 
-  app.get('/sitemap.xml', async (req, res, next) => {
-    try {
+  app.get(
+    '/sitemap.xml',
+    asyncHandler(async (req, res) => {
       const baseUrl = resolveRequestBaseUrl(req);
       const xml = await buildSitemapXml(baseUrl, toolDb);
       res.type('application/xml; charset=utf-8').send(xml);
-    } catch (err) {
-      next(err);
-    }
-  });
+    }),
+  );
 
   const clientDistDir = path.resolve(process.cwd(), 'dist', 'client');
   if (fs.existsSync(clientDistDir)) {
@@ -269,20 +273,59 @@ export async function handleServerlessRequest(
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
-  if (req.url && !req.url.startsWith('/api')) {
+  const originalHeaderUrl =
+    (typeof req.headers['x-vercel-original-path'] === 'string' &&
+      req.headers['x-vercel-original-path']) ||
+    (typeof req.headers['x-invoke-path'] === 'string' &&
+      req.headers['x-invoke-path']) ||
+    (typeof req.headers['x-forwarded-uri'] === 'string' &&
+      req.headers['x-forwarded-uri']) ||
+    '';
+
+  if (
+    (!req.url || req.url === '/api/index' || req.url.startsWith('/api/index?')) &&
+    originalHeaderUrl.startsWith('/api')
+  ) {
+    const qIdx = req.url?.indexOf('?') ?? -1;
+    const qs = qIdx >= 0 && req.url ? req.url.slice(qIdx) : '';
+    req.url = originalHeaderUrl.includes('?')
+      ? originalHeaderUrl
+      : `${originalHeaderUrl}${qs}`;
+  } else if (req.url && !req.url.startsWith('/api')) {
     req.url = req.url.startsWith('/') ? `/api${req.url}` : `/api/${req.url}`;
   }
 
   try {
     const app = await getServerApp();
-    app(
-      req as unknown as Request,
-      res as unknown as Response,
-    );
+    await new Promise<void>((resolve) => {
+      if (res.writableEnded) {
+        resolve();
+        return;
+      }
+      let settled = false;
+      const done = () => {
+        if (!settled) {
+          settled = true;
+          resolve();
+        }
+      };
+      res.once('finish', done);
+      res.once('close', done);
+      const origEnd = res.end.bind(res);
+      res.end = ((...args: unknown[]) => {
+        const result = (origEnd as (...a: unknown[]) => ServerResponse)(...args);
+        done();
+        return result;
+      }) as typeof res.end;
+      app(
+        req as unknown as Request,
+        res as unknown as Response,
+      );
+    });
   } catch (err) {
     console.error('[serverless] Failed to handle API request:', err);
     if (!res.headersSent) {
-      res.statusCode = 500;
+      res.statusCode = 503;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.end(
         JSON.stringify({
@@ -296,7 +339,8 @@ export async function handleServerlessRequest(
 export default handleServerlessRequest;
 
 function isDirectExecution(): boolean {
-  if (!process.argv[1] || process.env.VERCEL) return false;
+  if (!process.argv[1] || process.env.VERCEL || process.env.NODE_ENV === 'test')
+    return false;
   try {
     return (
       path.resolve(process.argv[1]) ===

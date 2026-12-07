@@ -2,6 +2,14 @@ import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { parseCookies } from '../auth';
 
+export function asyncHandler(
+  fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>,
+) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
+}
+
 const VOTE_COOKIE_NAME = 'koshai_votes';
 const VOTE_COOKIE_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 const EPHEMERAL_VOTE_SECRET = crypto.randomBytes(32).toString('hex');
@@ -160,9 +168,17 @@ export function resetSecurityStateForTests(): void {
 
 export function getTrustedCorsOrigins(): Set<string> {
   const allowed = new Set<string>();
+  const vercelUrl = process.env.VERCEL_URL?.trim()
+    ? `https://${process.env.VERCEL_URL.trim()}`
+    : undefined;
+  const vercelProdUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+    : undefined;
   const candidates = [
     process.env.SITE_URL,
     process.env.NEXT_PUBLIC_SITE_URL,
+    vercelUrl,
+    vercelProdUrl,
     ...(process.env.ALLOWED_ORIGINS?.split(',') ?? []),
   ];
 

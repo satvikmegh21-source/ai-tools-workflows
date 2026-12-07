@@ -542,7 +542,17 @@ Multi-agent
       /application\/json/i,
     );
     const apiRootJson = await apiRootMissing.json();
-    assert.equal(apiRootJson.error, 'API endpoint not found');
+    assert.equal(apiRootJson.error, 'API route not found');
+
+    const nonexistentRes = await fetch(`${baseUrl}/api/nonexistent`);
+    assert.equal(nonexistentRes.status, 404);
+    assert.match(
+      nonexistentRes.headers.get('content-type') ?? '',
+      /application\/json/i,
+    );
+    const nonexistentJson = await nonexistentRes.json();
+    assert.equal(nonexistentJson.error, 'API route not found');
+    assert.equal(nonexistentJson.path, '/api/nonexistent');
 
     const badJsonPost = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
@@ -613,6 +623,14 @@ Multi-agent
     assert.equal(fromArray.pagination.total, 1);
     assert.equal(fromArray.categoryCounts.All, 1);
 
+    const fromItemsObj = normalizeToolsListResponse(
+      { items: [sampleTool] },
+      '/api/tools',
+      12,
+    );
+    assert.equal(fromItemsObj.tools.length, 1);
+    assert.equal(fromItemsObj.tools[0].slug, 'sample-tool');
+
     const fromDataObj = normalizeToolsListResponse(
       { data: [sampleTool] },
       '/api/tools',
@@ -636,26 +654,37 @@ Multi-agent
       },
     );
 
-    // Verify GET /api/tools Content-Type & JSON structure
-    const liveToolsRes = await fetch(`${baseUrl}/api/tools?limit=5`);
+    // Verify GET /api/tools?sort=popular&page=1&limit=12 and /api/health
+    const liveToolsRes = await fetch(`${baseUrl}/api/tools?sort=popular&page=1&limit=12`);
     assert.equal(liveToolsRes.status, 200);
     assert.match(
       liveToolsRes.headers.get('content-type') ?? '',
       /application\/json/i,
     );
+    const liveToolsBody = await liveToolsRes.json();
+    assert.ok(Array.isArray(liveToolsBody.tools));
+    assert.ok(Array.isArray(liveToolsBody.items));
+    assert.equal(typeof liveToolsBody.total, 'number');
+
+    const nameSortRes = await fetch(`${baseUrl}/api/tools?sort=name&page=1&limit=5`);
+    assert.equal(nameSortRes.status, 200);
+
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    assert.equal(healthRes.status, 200);
+    const healthBody = await healthRes.json();
+    assert.equal(healthBody.ok, true);
+    assert.equal(healthBody.db, true);
 
     // Verify vercel.json & Vercel handler export
     const vercelConfigPath = path.resolve(process.cwd(), 'vercel.json');
     const vercelConfig = JSON.parse(fs.readFileSync(vercelConfigPath, 'utf8')) as {
       outputDirectory: string;
       rewrites: Array<{ source: string; destination: string }>;
+      headers?: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
     };
     assert.equal(vercelConfig.outputDirectory, 'dist/client');
-    assert.ok(
-      vercelConfig.rewrites.some(
-        (r) => r.source === '/api/(.*)' && r.destination === '/api',
-      ),
-    );
+    assert.equal(vercelConfig.rewrites[0]?.source, '/api/(.*)');
+    assert.equal(vercelConfig.rewrites[0]?.destination, '/api/index');
     const spaFallback = vercelConfig.rewrites.find(
       (r) => r.destination === '/index.html',
     );
@@ -663,6 +692,10 @@ Multi-agent
     assert.ok(
       !new RegExp(`^${spaFallback.source.replace(/^\//, '')}$`).test('api/tools'),
       'SPA fallback must not capture /api/* paths',
+    );
+    assert.ok(
+      vercelConfig.headers?.some((h) => h.source === '/api/(.*)'),
+      'vercel.json should declare no-store headers on /api/(.*)',
     );
     assert.equal(typeof vercelHandler, 'function');
   });

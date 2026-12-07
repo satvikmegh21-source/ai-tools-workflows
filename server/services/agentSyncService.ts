@@ -7,8 +7,13 @@ import {
   type CreateToolPayload,
   type GuideStep,
   type PricingModel,
-} from '@shared/types';
-import { normalizeDedupUrl, sanitizeHttpUrl } from '@shared/security';
+} from '../../shared/types';
+import {
+  normalizeDedupUrl,
+  sanitizeHttpUrl,
+  sanitizePublicHttpUrl,
+  stripDangerousHtml,
+} from '../../shared/security';
 import {
   slugify,
   type ToolDatabase,
@@ -40,15 +45,13 @@ export interface AgentSyncOptions {
 }
 
 function cleanText(input: string): string {
-  return input
+  const stripped = input
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
-    .replace(/[*_~]+/g, '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/[*_~]+/g, '');
+  return stripDangerousHtml(stripped);
 }
 
 function clampString(value: string, max: number): string {
@@ -639,41 +642,45 @@ async function fetchSourceText(
   url: string,
   accept: string,
 ): Promise<FetchedSourcePayload> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
-  try {
-    const res = await fetchFn(url, {
-      headers: {
-        'User-Agent': 'KoshAI-Agent-Sync/1.0',
-        Accept: accept,
-      },
-      signal: controller.signal,
-    });
-    const contentType = res.headers.get('content-type') ?? '';
-    let rawText = '';
-    try {
-      rawText = await res.text();
-    } catch {
-      throw new Error(
-        `Failed reading body from ${sourceName} (HTTP ${res.status})`,
-      );
-    }
-
-    const cleanText = stripUtf8Bom(rawText);
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status} from ${sourceName}`);
-    }
-    if (!cleanText.trim()) {
-      throw new Error(`Empty response body from ${sourceName} (HTTP ${res.status})`);
-    }
-    return {
-      text: cleanText,
-      status: res.status,
-      contentType,
-    };
-  } finally {
-    clearTimeout(timeout);
+  const safeUrl = sanitizePublicHttpUrl(url);
+  if (!safeUrl) {
+    throw new Error(`Blocked unsafe or private SSRF URL for ${sourceName}`);
   }
+
+  const signal =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(10000)
+      : undefined;
+
+  const res = await fetchFn(safeUrl, {
+    headers: {
+      'User-Agent': 'KoshAI-Directory',
+      Accept: accept,
+    },
+    ...(signal ? { signal } : {}),
+  });
+  const contentType = res.headers.get('content-type') ?? '';
+  let rawText = '';
+  try {
+    rawText = await res.text();
+  } catch {
+    throw new Error(
+      `Failed reading body from ${sourceName} (HTTP ${res.status})`,
+    );
+  }
+
+  const cleanPayload = stripUtf8Bom(rawText);
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} from ${sourceName}`);
+  }
+  if (!cleanPayload.trim()) {
+    throw new Error(`Empty response body from ${sourceName} (HTTP ${res.status})`);
+  }
+  return {
+    text: cleanPayload,
+    status: res.status,
+    contentType,
+  };
 }
 
 export async function syncAgentsFromFreeRegistries(

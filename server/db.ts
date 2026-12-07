@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
 import { Pool, type PoolClient } from 'pg';
 import type {
   AgentCategory,
@@ -18,9 +17,35 @@ import type {
   ToolWithGuide,
   UpdateToolPayload,
   UsageGuide,
-} from '@shared/types';
-import { normalizeDedupUrl } from '@shared/security';
+} from '../shared/types';
+import { normalizeDedupUrl } from '../shared/security';
 import { SEED_TOOLS } from './seedData';
+
+const TOOL_ORDER_BY_ALLOWLIST: Record<SortOption, string> = {
+  popular: 'ORDER BY t.is_featured DESC, t.upvotes_count DESC, t.created_at DESC',
+  newest: 'ORDER BY t.created_at DESC, t.upvotes_count DESC, t.stars_count DESC',
+  name: 'ORDER BY LOWER(t.name) ASC, t.upvotes_count DESC',
+  featured:
+    'ORDER BY t.is_featured DESC, t.upvotes_count DESC, t.stars_count DESC, t.created_at DESC',
+};
+
+const AGENT_ORDER_BY_ALLOWLIST: Record<SortOption, string> = {
+  popular:
+    'ORDER BY t.is_featured DESC, t.upvotes_count DESC, t.stars_count DESC, t.created_at DESC',
+  newest: 'ORDER BY t.created_at DESC, t.upvotes_count DESC, t.stars_count DESC',
+  name: 'ORDER BY LOWER(t.name) ASC, t.stars_count DESC',
+  featured:
+    'ORDER BY t.is_featured DESC, t.stars_count DESC, t.upvotes_count DESC, t.created_at DESC',
+};
+
+function resolveOrderBySql(
+  sort: SortOption,
+  entryType: 'all' | EntryType,
+): string {
+  const table =
+    entryType === 'agent' ? AGENT_ORDER_BY_ALLOWLIST : TOOL_ORDER_BY_ALLOWLIST;
+  return table[sort] ?? table.popular;
+}
 
 export interface DatabaseConnectionInfo {
   provider: 'neon-postgres' | 'sqlite';
@@ -71,6 +96,10 @@ export interface ToolDatabase {
     limit?: number;
   }): Promise<{
     tools: Tool[];
+    items?: Tool[];
+    total?: number;
+    page?: number;
+    totalPages?: number;
     pagination: {
       page: number;
       limit: number;
@@ -584,12 +613,7 @@ async function createPostgresToolDatabase(
       const whereSql =
         whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
-      const orderBySql =
-        sort === 'newest'
-          ? 'ORDER BY t.created_at DESC, t.upvotes_count DESC, t.stars_count DESC'
-          : entryType === 'agent'
-            ? 'ORDER BY t.is_featured DESC, t.upvotes_count DESC, t.stars_count DESC, t.created_at DESC'
-            : 'ORDER BY t.is_featured DESC, t.upvotes_count DESC, t.created_at DESC';
+      const orderBySql = resolveOrderBySql(sort, entryType);
 
       const limitIdx = bindings.length + 1;
       const offsetIdx = bindings.length + 2;
@@ -647,9 +671,14 @@ async function createPostgresToolDatabase(
 
       const total = Number(totalRes.rows[0]?.total ?? '0');
       const totalPages = Math.max(1, Math.ceil(total / safeLimit));
+      const tools = rowsRes.rows.map(mapToolRow);
 
       return {
-        tools: rowsRes.rows.map(mapToolRow),
+        tools,
+        items: tools,
+        total,
+        page: safePage,
+        totalPages,
         pagination: {
           page: safePage,
           limit: safeLimit,
@@ -1105,11 +1134,14 @@ async function createPostgresToolDatabase(
   return api;
 }
 
-function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
+async function createSqliteToolDatabase(
+  resolvedPath: string,
+): Promise<ToolDatabase> {
   if (resolvedPath !== ':memory:') {
     fs.mkdirSync(path.dirname(resolvedPath), { recursive: true });
   }
 
+  const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(resolvedPath);
   db.exec('PRAGMA foreign_keys = ON;');
   if (resolvedPath !== ':memory:') {
@@ -1389,12 +1421,7 @@ function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
       const whereSql =
         whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
-      const orderBySql =
-        sort === 'newest'
-          ? 'ORDER BY t.created_at DESC, t.upvotes_count DESC, t.stars_count DESC'
-          : entryType === 'agent'
-            ? 'ORDER BY t.is_featured DESC, t.upvotes_count DESC, t.stars_count DESC, t.created_at DESC'
-            : 'ORDER BY t.is_featured DESC, t.upvotes_count DESC, t.created_at DESC';
+      const orderBySql = resolveOrderBySql(sort, entryType);
 
       const totalRow = db
         .prepare(`SELECT COUNT(*) as total FROM tools t ${whereSql}`)
@@ -1449,9 +1476,14 @@ function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
 
       const total = totalRow.total;
       const totalPages = Math.max(1, Math.ceil(total / safeLimit));
+      const tools = rows.map(mapToolRow);
 
       return {
-        tools: rows.map(mapToolRow),
+        tools,
+        items: tools,
+        total,
+        page: safePage,
+        totalPages,
         pagination: {
           page: safePage,
           limit: safeLimit,

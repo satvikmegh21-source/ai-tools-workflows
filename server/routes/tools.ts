@@ -1,15 +1,20 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { isSafeHttpUrl, isValidSlug } from '@shared/security';
+import {
+  isSafePublicHttpUrl,
+  isValidSlug,
+  stripDangerousHtml,
+} from '../../shared/security';
 import {
   AGENT_CATEGORIES,
   ENTRY_TYPES,
   PRICING_MODELS,
   TOOL_CATEGORIES,
-} from '@shared/types';
+} from '../../shared/types';
 import { requireAdmin } from '../auth';
 import type { ToolDatabase } from '../db';
 import {
+  asyncHandler,
   createRateLimiter,
   hasRecentlyUpvoted,
   recordUpvoteGuard,
@@ -19,7 +24,10 @@ const safeRequiredHttpUrl = z
   .string()
   .trim()
   .max(500, 'URL must be at most 500 characters')
-  .refine(isSafeHttpUrl, 'URL must be a valid http:// or https:// address');
+  .refine(
+    isSafePublicHttpUrl,
+    'URL must be a valid public http:// or https:// address',
+  );
 
 const safeOptionalHttpUrl = z
   .union([safeRequiredHttpUrl, z.literal(''), z.null()])
@@ -133,7 +141,7 @@ const listToolsQuerySchema = z.object({
     .optional()
     .default(''),
   entryType: z.enum(['all', 'tool', 'agent']).optional().default('all'),
-  sort: z.enum(['popular', 'newest']).optional().default('popular'),
+  sort: z.enum(['popular', 'newest', 'name', 'featured']).optional().default('popular'),
   page: z.coerce.number().int().min(1).max(500).optional().default(1),
   limit: z.coerce.number().int().min(1).max(50).optional().default(12),
 });
@@ -143,14 +151,51 @@ export function normalizeToolPayload(
 ) {
   return {
     ...data,
+    name: stripDangerousHtml(data.name),
+    tagline: stripDangerousHtml(data.tagline),
+    description: stripDangerousHtml(data.description),
+    framework_or_stack: data.framework_or_stack
+      ? stripDangerousHtml(data.framework_or_stack)
+      : data.framework_or_stack,
     usage_guide: {
       ...data.usage_guide,
+      overview: stripDangerousHtml(data.usage_guide.overview),
       steps: data.usage_guide.steps.map((s, idx) => ({
         step_number: s.step_number ?? idx + 1,
-        title: s.title,
-        instruction: s.instruction,
+        title: stripDangerousHtml(s.title),
+        instruction: stripDangerousHtml(s.instruction),
+      })),
+      starter_prompts: data.usage_guide.starter_prompts.map((p) => ({
+        label: stripDangerousHtml(p.label),
+        prompt_text: stripDangerousHtml(p.prompt_text),
+      })),
+      best_practices: data.usage_guide.best_practices.map((b) =>
+        stripDangerousHtml(b),
+      ),
+      agents: (data.usage_guide.agents ?? []).map((a) => ({
+        name: stripDangerousHtml(a.name),
+        role: stripDangerousHtml(a.role),
+        use_case: stripDangerousHtml(a.use_case),
       })),
     },
+  };
+}
+
+export function normalizeUpdateToolPayload(
+  data: z.infer<typeof updateToolSchema>,
+) {
+  return {
+    ...data,
+    ...(data.name !== undefined ? { name: stripDangerousHtml(data.name) } : {}),
+    ...(data.tagline !== undefined
+      ? { tagline: stripDangerousHtml(data.tagline) }
+      : {}),
+    ...(data.description !== undefined
+      ? { description: stripDangerousHtml(data.description) }
+      : {}),
+    ...(data.framework_or_stack
+      ? { framework_or_stack: stripDangerousHtml(data.framework_or_stack) }
+      : {}),
   };
 }
 
@@ -171,33 +216,33 @@ export function createToolsRouter(toolDb: ToolDatabase): Router {
     message: 'Too many upvote requests. Please slow down.',
   });
 
-  router.get('/', async (req, res, next) => {
-    const parsed = listToolsQuerySchema.safeParse(req.query);
-    if (!parsed.success) {
-      res.status(400).json({
-        error: 'Invalid query parameters',
-        details: parsed.error.flatten(),
-      });
-      return;
-    }
+  router.get(
+    '/',
+    asyncHandler(async (req, res) => {
+      const parsed = listToolsQuerySchema.safeParse(req.query);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: 'Invalid query parameters',
+          details: parsed.error.flatten(),
+        });
+        return;
+      }
 
-    try {
       const result = await toolDb.listTools(parsed.data);
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.status(200).json(result);
-    } catch (err) {
-      next(err);
-    }
-  });
+    }),
+  );
 
-  router.get('/:slug', async (req, res, next) => {
-    const slug = String(req.params.slug || '');
-    if (!isValidSlug(slug)) {
-      res.status(404).json({ error: 'AI tool not found' });
-      return;
-    }
+  router.get(
+    '/:slug',
+    asyncHandler(async (req, res) => {
+      const slug = String(req.params.slug || '');
+      if (!isValidSlug(slug)) {
+        res.status(404).json({ error: 'AI tool not found' });
+        return;
+      }
 
-    try {
       const tool = await toolDb.getToolBySlug(slug);
       if (!tool) {
         res.status(404).json({ error: 'AI tool not found' });
@@ -209,52 +254,56 @@ export function createToolsRouter(toolDb: ToolDatabase): Router {
         4,
       );
       res.json({ ...tool, related_tools });
-    } catch (err) {
-      next(err);
-    }
-  });
+    }),
+  );
 
-  router.post('/submit', submitLimiter, async (req, res) => {
-    const parsed = publicSubmitToolSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({
-        error: 'Validation failed',
-        details: parsed.error.flatten(),
-      });
-      return;
-    }
+  router.post(
+    '/submit',
+    submitLimiter,
+    asyncHandler(async (req, res) => {
+      const parsed = publicSubmitToolSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: 'Validation failed',
+          details: parsed.error.flatten(),
+        });
+        return;
+      }
 
-    try {
-      const created = await toolDb.createTool(
-        {
-          ...normalizeToolPayload(parsed.data),
-          is_featured: false,
-        },
-        'pending',
-      );
-      res.status(201).json(created);
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Unable to submit tool';
-      res.status(400).json({ error: message });
-    }
-  });
+      try {
+        const created = await toolDb.createTool(
+          {
+            ...normalizeToolPayload(parsed.data),
+            is_featured: false,
+          },
+          'pending',
+        );
+        res.status(201).json(created);
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Unable to submit tool';
+        res.status(400).json({ error: message });
+      }
+    }),
+  );
 
-  router.post('/:slug/upvote', upvoteLimiter, async (req, res, next) => {
-    const slug = String(req.params.slug || '');
-    if (!isValidSlug(slug)) {
-      res.status(404).json({ error: 'AI tool not found' });
-      return;
-    }
+  router.post(
+    '/:slug/upvote',
+    upvoteLimiter,
+    asyncHandler(async (req, res) => {
+      const slug = String(req.params.slug || '');
+      if (!isValidSlug(slug)) {
+        res.status(404).json({ error: 'AI tool not found' });
+        return;
+      }
 
-    if (hasRecentlyUpvoted(req, slug)) {
-      res.status(409).json({
-        error: 'Duplicate upvote blocked. You have already upvoted this tool.',
-      });
-      return;
-    }
+      if (hasRecentlyUpvoted(req, slug)) {
+        res.status(409).json({
+          error: 'Duplicate upvote blocked. You have already upvoted this tool.',
+        });
+        return;
+      }
 
-    try {
       const updated = await toolDb.upvoteTool(slug);
       if (!updated) {
         res.status(404).json({ error: 'AI tool not found' });
@@ -262,52 +311,54 @@ export function createToolsRouter(toolDb: ToolDatabase): Router {
       }
       recordUpvoteGuard(req, res, slug);
       res.json(updated);
-    } catch (err) {
-      next(err);
-    }
-  });
+    }),
+  );
 
-  router.post('/', requireAdmin, async (req, res) => {
-    const parsed = createToolSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({
-        error: 'Validation failed',
-        details: parsed.error.flatten(),
-      });
-      return;
-    }
+  router.post(
+    '/',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const parsed = createToolSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: 'Validation failed',
+          details: parsed.error.flatten(),
+        });
+        return;
+      }
 
-    try {
-      const created = await toolDb.createTool(
-        normalizeToolPayload(parsed.data),
-        'approved',
-      );
-      res.status(201).json(created);
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Unable to create tool';
-      res.status(400).json({ error: message });
-    }
-  });
+      try {
+        const created = await toolDb.createTool(
+          normalizeToolPayload(parsed.data),
+          'approved',
+        );
+        res.status(201).json(created);
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Unable to create tool';
+        res.status(400).json({ error: message });
+      }
+    }),
+  );
 
-  router.delete('/:slug', requireAdmin, async (req, res, next) => {
-    const slug = String(req.params.slug || '');
-    if (!isValidSlug(slug)) {
-      res.status(404).json({ error: 'AI tool not found' });
-      return;
-    }
+  router.delete(
+    '/:slug',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const slug = String(req.params.slug || '');
+      if (!isValidSlug(slug)) {
+        res.status(404).json({ error: 'AI tool not found' });
+        return;
+      }
 
-    try {
       const deleted = await toolDb.deleteToolBySlug(slug);
       if (!deleted) {
         res.status(404).json({ error: 'AI tool not found' });
         return;
       }
       res.json({ deleted: true, slug });
-    } catch (err) {
-      next(err);
-    }
-  });
+    }),
+  );
 
   return router;
 }
@@ -315,17 +366,18 @@ export function createToolsRouter(toolDb: ToolDatabase): Router {
 export function createAgentsRouter(toolDb: ToolDatabase): Router {
   const router = Router();
 
-  router.get('/', async (req, res, next) => {
-    const parsed = listToolsQuerySchema.safeParse(req.query);
-    if (!parsed.success) {
-      res.status(400).json({
-        error: 'Invalid query parameters',
-        details: parsed.error.flatten(),
-      });
-      return;
-    }
+  router.get(
+    '/',
+    asyncHandler(async (req, res) => {
+      const parsed = listToolsQuerySchema.safeParse(req.query);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: 'Invalid query parameters',
+          details: parsed.error.flatten(),
+        });
+        return;
+      }
 
-    try {
       const result = await toolDb.listTools({
         ...parsed.data,
         entryType: 'agent',
@@ -335,10 +387,8 @@ export function createAgentsRouter(toolDb: ToolDatabase): Router {
         ...result,
         agents: result.tools,
       });
-    } catch (err) {
-      next(err);
-    }
-  });
+    }),
+  );
 
   return router;
 }

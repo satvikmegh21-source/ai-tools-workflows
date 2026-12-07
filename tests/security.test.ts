@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { after, before, describe, it } from 'node:test';
-import { isSafeHttpUrl, isValidSlug, sanitizeHttpUrl } from '../shared/security';
+import {
+  isSafeHttpUrl,
+  isSafePublicHttpUrl,
+  isValidSlug,
+  sanitizeHttpUrl,
+  stripDangerousHtml,
+} from '../shared/security';
 import { createToolDatabase, type ToolDatabase } from '../server/db';
 import { createApp } from '../server/index';
 import { resetSecurityStateForTests } from '../server/middleware/security';
@@ -178,5 +184,52 @@ describe('Application Security Controls', () => {
       }
     }
     assert.equal(hit429, true, 'Expected 429 Too Many Requests on flooding');
+  });
+
+  it('blocks SSRF private/loopback URLs and strips script tags/event handlers on submission', async () => {
+    assert.equal(isSafePublicHttpUrl('http://127.0.0.1:8080/admin'), false);
+    assert.equal(isSafePublicHttpUrl('http://localhost:3001/api/health'), false);
+    assert.equal(
+      isSafePublicHttpUrl('http://169.254.169.254/latest/meta-data/'),
+      false,
+    );
+    assert.equal(isSafePublicHttpUrl('http://10.0.0.5/internal'), false);
+    assert.equal(isSafePublicHttpUrl('http://192.168.1.10/router'), false);
+    assert.equal(isSafePublicHttpUrl('https://github.com/vercel/next.js'), true);
+
+    const cleaned = stripDangerousHtml(
+      'Run tool <script>alert(1)</script> with <img src=x onerror=alert(2)> safely.',
+    );
+    assert.doesNotMatch(cleaned, /<script|onerror=|alert\(1\)/i);
+
+    resetSecurityStateForTests();
+    for (const ssrfUrl of [
+      'http://127.0.0.1:3001',
+      'http://localhost/internal',
+      'http://169.254.169.254/latest/meta-data',
+      'http://192.168.1.1',
+    ]) {
+      const res = await fetch(`${baseUrl}/api/tools/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...basePayload, official_url: ssrfUrl }),
+      });
+      assert.equal(res.status, 400);
+    }
+
+    const xssSubmitRes = await fetch(`${baseUrl}/api/tools/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...basePayload,
+        name: 'Clean <script>alert(1)</script> Agent',
+        description:
+          'Safe AI tool description <script>fetch("https://evil.test")</script> for verified workflow testing.',
+      }),
+    });
+    assert.equal(xssSubmitRes.status, 201);
+    const created = await xssSubmitRes.json();
+    assert.doesNotMatch(created.name, /<script|alert/i);
+    assert.doesNotMatch(created.description, /<script|evil\.test/i);
   });
 });
