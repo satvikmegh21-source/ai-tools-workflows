@@ -1,0 +1,135 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial'), local('Helvetica Neue'), local('DejaVu Sans');
+  size-adjust: 107%;
+  ascent-override: 90%;
+  descent-override: 22%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Instrument Serif Fallback';
+  src: local('Georgia'), local('Times New Roman');
+  size-adjust: 98%;
+  ascent-override: 92%;
+  descent-override: 22%;
+  line-gap-override: 0%;
+}
+
+@layer base {
+  :root {
+    --font-sans: 'Inter', 'Inter Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-serif: 'Instrument Serif', 'Instrument Serif Fallback', Georgia, Cambria, 'Times New Roman', serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+    --surface-page: #ffffff;
+    --surface-subtle: #f8fafc;
+    --surface-card: #ffffff;
+    --surface-elevated: #f4f4f5;
+    --border-subtle: #e4e4e7;
+    --border-strong: #cbd5e1;
+    --ink-primary: #0f172a;
+    --ink-secondary: #475569;
+    --ink-muted: #64748b;
+    --accent-primary: #0f172a;
+    --accent-contrast: #ffffff;
+    --grid-dot: rgba(15, 23, 42, 0.08);
+    --hairline: rgba(15, 23, 42, 0.07);
+  }
+
+  .dark {
+    --surface-page: #0b0b0d;
+    --surface-subtle: #111114;
+    --surface-card: #141417;
+    --surface-elevated: #1c1c21;
+    --border-subtle: rgba(255, 255, 255, 0.1);
+    --border-strong: rgba(255, 255, 255, 0.2);
+    --ink-primary: #fafafa;
+    --ink-secondary: #a1a1aa;
+    --ink-muted: #71717a;
+    --accent-primary: #fafafa;
+    --accent-contrast: #0b0b0d;
+    --grid-dot: rgba(255, 255, 255, 0.06);
+    --hairline: rgba(255, 255, 255, 0.07);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--surface-page);
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--surface-page);
+    color: var(--ink-primary);
+    transition: background-color 200ms ease, color 200ms ease;
+  }
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.bg-editorial-grid {
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Hide horizontal scrollbar cleanly on pill rails */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Tactile spring transitions */
+.tactile-press {
+  transition: transform 180ms var(--spring-ease), box-shadow 220ms var(--spring-ease), border-color 180ms ease, background-color 180ms ease;
+}
+
+.tactile-press:active {
+  transform: scale(0.98);
+}
+
+.arrow-external-icon {
+  transition: transform 200ms var(--spring-ease);
+}
+
+.group\/ext:hover .arrow-external-icon {
+  transform: translate(2px, -2px);
+}
+
+.arrow-internal-icon {
+  transition: transform 200ms var(--spring-ease);
+}
+
+.group\/int:hover .arrow-internal-icon {
+  transform: translateX(3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tactile-press,
+  .tactile-press:active,
+  .arrow-external-icon,
+  .group\/ext:hover .arrow-external-icon,
+  .arrow-internal-icon,
+  .group\/int:hover .arrow-internal-icon,
+  .tilt-card-surface {
+    transition: none !important;
+    transform: none !important;
+  }
+}
