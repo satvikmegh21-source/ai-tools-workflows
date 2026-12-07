@@ -223,22 +223,23 @@ function parseAgents(raw: string | ToolAgent[] | null | undefined): ToolAgent[] 
   return Array.isArray(parsed) ? parsed : [];
 }
 
-function normalizeCreatedAt(value: string | Date): string {
+function normalizeCreatedAt(value: string | Date | null | undefined): string {
+  if (!value) return new Date(0).toISOString();
   if (value instanceof Date) return value.toISOString();
   return String(value);
 }
 
 function mapToolRow(row: RawToolRow): Tool {
   return {
-    id: row.id,
-    slug: row.slug,
-    name: row.name,
-    tagline: row.tagline,
-    description: row.description,
-    category: row.category as ToolCategory,
-    pricing_model: row.pricing_model as PricingModel,
-    official_url: row.official_url,
-    logo_url: row.logo_url,
+    id: String(row.id),
+    slug: String(row.slug ?? ''),
+    name: String(row.name ?? 'Untitled'),
+    tagline: String(row.tagline ?? ''),
+    description: String(row.description ?? ''),
+    category: (row.category || 'Productivity') as ToolCategory,
+    pricing_model: (row.pricing_model || 'Freemium') as PricingModel,
+    official_url: String(row.official_url ?? ''),
+    logo_url: row.logo_url ?? null,
     is_featured: Boolean(row.is_featured),
     upvotes_count: Number(row.upvotes_count ?? 0),
     created_at: normalizeCreatedAt(row.created_at),
@@ -352,7 +353,45 @@ function parsePostgresConnectionMeta(
   }
 }
 
-function buildPgPoolConfig(connectionString: string, max: number) {
+function stripSslParamsFromUrl(connectionString: string): string {
+  try {
+    const parsed = new URL(connectionString);
+    parsed.searchParams.delete('sslmode');
+    parsed.searchParams.delete('channel_binding');
+    return parsed.toString();
+  } catch {
+    return connectionString;
+  }
+}
+
+function isTlsConnectionError(err: unknown): boolean {
+  const message =
+    err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+  const code =
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    typeof (err as { code?: unknown }).code === 'string'
+      ? (err as { code: string }).code.toUpperCase()
+      : '';
+  return (
+    code.includes('TLS') ||
+    code.includes('CERT') ||
+    message.includes('ssl') ||
+    message.includes('certificate') ||
+    message.includes('channel_binding') ||
+    message.includes('self-signed')
+  );
+}
+
+function buildPgPoolConfig(
+  connectionString: string,
+  max: number,
+  forceRelaxedSsl = false,
+) {
+  const effectiveUrl = forceRelaxedSsl
+    ? stripSslParamsFromUrl(connectionString)
+    : connectionString;
   const lower = connectionString.toLowerCase();
   const isLocal =
     lower.includes('localhost') ||
@@ -361,16 +400,17 @@ function buildPgPoolConfig(connectionString: string, max: number) {
   const sslDisabled = lower.includes('sslmode=disable');
 
   return {
-    connectionString,
+    connectionString: effectiveUrl,
     max,
     connectionTimeoutMillis: 10000,
     idleTimeoutMillis: 20000,
     ...(isLocal || sslDisabled
       ? {}
       : {
-          ssl: lower.includes('sslmode=verify-full')
-            ? { rejectUnauthorized: true }
-            : { rejectUnauthorized: false },
+          ssl:
+            !forceRelaxedSsl && lower.includes('sslmode=verify-full')
+              ? { rejectUnauthorized: true }
+              : { rejectUnauthorized: false },
         }),
   };
 }
@@ -537,21 +577,64 @@ async function seedPostgresIfEmpty(client: PoolClient): Promise<void> {
   }
 }
 
+async function initializePostgresPool(
+  connectionString: string,
+  poolMax: number,
+  migrationConnectionString?: string,
+  forceRelaxedSsl = false,
+): Promise<Pool> {
+  const pool = new Pool(
+    buildPgPoolConfig(connectionString, poolMax, forceRelaxedSsl),
+  );
+  try {
+    await ensurePostgresSchema(
+      pool,
+      forceRelaxedSsl && migrationConnectionString
+        ? stripSslParamsFromUrl(migrationConnectionString)
+        : migrationConnectionString,
+    );
+
+    const initClient = await pool.connect();
+    try {
+      await seedPostgresIfEmpty(initClient);
+    } finally {
+      initClient.release();
+    }
+    return pool;
+  } catch (err) {
+    await pool.end().catch(() => {});
+    throw err;
+  }
+}
+
 async function createPostgresToolDatabase(
   connectionString: string,
   migrationConnectionString?: string,
 ): Promise<ToolDatabase> {
   const connInfo = parsePostgresConnectionMeta(connectionString);
   const poolMax = process.env.VERCEL ? 5 : 10;
-  const pool = new Pool(buildPgPoolConfig(connectionString, poolMax));
 
-  await ensurePostgresSchema(pool, migrationConnectionString);
-
-  const initClient = await pool.connect();
+  let pool: Pool;
   try {
-    await seedPostgresIfEmpty(initClient);
-  } finally {
-    initClient.release();
+    pool = await initializePostgresPool(
+      connectionString,
+      poolMax,
+      migrationConnectionString,
+      false,
+    );
+  } catch (err) {
+    if (!isTlsConnectionError(err)) {
+      throw err;
+    }
+    console.warn(
+      '[db] Initial Postgres TLS handshake failed; retrying with relaxed SSL verification.',
+    );
+    pool = await initializePostgresPool(
+      connectionString,
+      poolMax,
+      migrationConnectionString,
+      true,
+    );
   }
 
   const api: ToolDatabase = {

@@ -22,15 +22,39 @@ export function isJsonContentType(contentType: string): boolean {
 }
 
 function extractApiErrorMessage(data: unknown): string | null {
-  if (
-    data &&
-    typeof data === 'object' &&
-    'error' in data &&
-    typeof (data as { error?: unknown }).error === 'string'
-  ) {
-    return (data as { error: string }).error;
+  if (!data || typeof data !== 'object') return null;
+
+  const record = data as Record<string, unknown>;
+  let baseMessage: string | null = null;
+  let code = typeof record.code === 'string' && record.code.trim() ? record.code.trim() : null;
+  const detail =
+    typeof record.detail === 'string' && record.detail.trim()
+      ? record.detail.trim()
+      : null;
+
+  if (typeof record.error === 'string' && record.error.trim()) {
+    baseMessage = record.error.trim();
+  } else if (record.error && typeof record.error === 'object') {
+    const nested = record.error as Record<string, unknown>;
+    if (typeof nested.message === 'string' && nested.message.trim()) {
+      baseMessage = nested.message.trim();
+    }
+    if (!code && typeof nested.code === 'string' && nested.code.trim()) {
+      code = nested.code.trim();
+    }
+  } else if (typeof record.message === 'string' && record.message.trim()) {
+    baseMessage = record.message.trim();
   }
-  return null;
+
+  if (!baseMessage && !detail && !code) {
+    return null;
+  }
+
+  const parts: string[] = [];
+  if (baseMessage) parts.push(baseMessage);
+  if (code) parts.push(`code: ${code}`);
+  if (detail && detail !== baseMessage) parts.push(detail);
+  return parts.join(' — ');
 }
 
 /**

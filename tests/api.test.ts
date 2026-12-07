@@ -753,6 +753,68 @@ Multi-agent
       assert.equal(failBody.code, '42703');
       assert.ok(failBody.detail);
       assert.ok(!failBody.detail.includes('topsecret'));
+
+      // Client helper preserves structured error + code + detail and nested Vercel error messages
+      await assert.rejects(
+        () =>
+          parseJsonResponse(
+            new Response(
+              JSON.stringify({
+                error: 'Internal server error',
+                code: '42703',
+                detail: 'column missing',
+              }),
+              {
+                status: 500,
+                headers: { 'content-type': 'application/json' },
+              },
+            ),
+            '/api/tools?sort=popular&page=1&limit=12',
+            'Failed to fetch tools',
+          ),
+        /Internal server error — code: 42703 — column missing.*HTTP 500/,
+      );
+
+      await assert.rejects(
+        () =>
+          parseJsonResponse(
+            new Response(
+              JSON.stringify({
+                error: {
+                  code: 'FUNCTION_INVOCATION_FAILED',
+                  message: 'A server error has occurred',
+                },
+              }),
+              {
+                status: 500,
+                headers: { 'content-type': 'application/json' },
+              },
+            ),
+            '/api/tools',
+            'Failed to fetch tools',
+          ),
+        /A server error has occurred — code: FUNCTION_INVOCATION_FAILED.*HTTP 500/,
+      );
+
+      // Production mode redacts detail while keeping code
+      const prevNodeEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
+      try {
+        const prodFailRes = await fetch(
+          `http://127.0.0.1:${addr.port}/api/tools?sort=popular&page=1&limit=12`,
+        );
+        assert.equal(prodFailRes.status, 500);
+        const prodFailBody = await prodFailRes.json();
+        assert.equal(prodFailBody.error, 'Internal server error');
+        assert.equal(prodFailBody.code, '42703');
+        assert.equal(prodFailBody.detail, undefined);
+      } finally {
+        if (prevNodeEnv === undefined) {
+          delete process.env.NODE_ENV;
+        } else {
+          process.env.NODE_ENV = prevNodeEnv;
+        }
+      }
     } finally {
       await new Promise<void>((resolve) => failServer.close(() => resolve()));
     }
