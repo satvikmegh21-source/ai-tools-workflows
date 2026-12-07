@@ -23,6 +23,7 @@ export function CopyConfirmButton({
     <motion.button
       type="button"
       onClick={onClick}
+      aria-label={activeText}
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.96 }}
       className={cn(
@@ -50,7 +51,10 @@ export function CopyConfirmButton({
         </motion.span>
       </AnimatePresence>
 
-      <span className="inline-flex tracking-tight will-change-transform">
+      <span
+        aria-hidden="true"
+        className="inline-flex tracking-tight will-change-transform"
+      >
         <AnimatePresence mode="popLayout" initial={false}>
           {activeText.split('').map((char, index) => (
             <motion.span

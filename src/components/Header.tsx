@@ -133,12 +133,12 @@ export function Header({
         ref={navRef}
         className="sticky top-0 z-30 w-full border-b border-[var(--border-subtle)] bg-[var(--surface-page)]/95 backdrop-blur-md"
       >
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           {/* Left: Brand + Navigation2 Desktop Mega-Menu */}
-          <div className="flex items-center gap-6">
+          <div className="flex min-w-0 items-center gap-3 xl:gap-6">
             <Link
               to="/"
-              className="group flex shrink-0 items-center gap-2.5 text-[var(--ink-primary)] focus:outline-none"
+              className="group flex shrink-0 items-center gap-2 text-[var(--ink-primary)] focus:outline-none"
             >
               <span className="flex h-8 w-8 items-center justify-center rounded-xl text-[var(--ink-primary)] transition-transform duration-200 group-hover:scale-105">
                 <svg
@@ -155,25 +155,25 @@ export function Header({
                   <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
                 </svg>
               </span>
-              <span className="text-base font-bold tracking-tight text-[var(--ink-primary)] sm:text-lg">
+              <span className="text-base font-bold tracking-tight whitespace-nowrap text-[var(--ink-primary)] sm:text-lg">
                 KoshAI
               </span>
             </Link>
 
             <nav
               aria-label="Primary Navigation"
-              className="hidden items-center gap-1.5 lg:flex"
+              className="hidden items-center gap-0.5 whitespace-nowrap lg:flex xl:gap-1"
             >
               <Link
                 to="/"
-                className="rounded-xl px-3 py-1.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+                className="shrink-0 rounded-xl px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
               >
                 AI Tools
               </Link>
 
               <Link
                 to="/?type=agent#directory"
-                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
               >
                 <Bot className="h-3.5 w-3.5 text-[var(--ink-primary)]" aria-hidden="true" />
                 <span>AI Agents</span>
@@ -181,10 +181,10 @@ export function Header({
 
               <Link
                 to="/about"
-                className="flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+                className="flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
               >
                 <span>Methodology</span>
-                <span className="inline-flex h-5 items-center rounded-full bg-[var(--accent-primary)] px-2 text-[10px] font-semibold text-[var(--accent-contrast)]">
+                <span className="hidden h-5 items-center rounded-full bg-[var(--accent-primary)] px-2 text-[10px] font-semibold text-[var(--accent-contrast)] xl:inline-flex">
                   E-E-A-T
                 </span>
               </Link>
@@ -192,6 +192,7 @@ export function Header({
               <div
                 onMouseEnter={openMegaMenu}
                 onMouseLeave={scheduleCloseMegaMenu}
+                className="shrink-0"
               >
                 <button
                   type="button"
@@ -199,7 +200,7 @@ export function Header({
                   aria-expanded={megaMenuOpen}
                   aria-haspopup="true"
                   className={cn(
-                    'inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-sm font-medium transition-colors',
+                    'inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
                     megaMenuOpen
                       ? 'bg-[var(--surface-subtle)] text-[var(--ink-primary)]'
                       : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]',
@@ -218,7 +219,7 @@ export function Header({
 
               <Link
                 to="/dashboard"
-                className="rounded-xl px-3 py-1.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+                className="shrink-0 rounded-xl px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
               >
                 Dashboard
               </Link>
@@ -226,9 +227,9 @@ export function Header({
           </div>
 
           {/* Right: Quick Search, GitHub, Theme, Profile, Submit Tool CTA */}
-          <div className="hidden items-center gap-2 lg:flex">
+          <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
             {showSearch ? (
-              <div className="relative mr-1 flex w-56 items-center">
+              <div className="relative mr-0.5 flex w-44 items-center xl:w-52">
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]"
                   aria-hidden="true"
@@ -321,7 +322,7 @@ export function Header({
             <button
               type="button"
               onClick={onOpenSubmitModal}
-              className="tactile-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-contrast)] shadow-xs transition-opacity hover:opacity-90"
+              className="tactile-press inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 text-xs font-semibold whitespace-nowrap text-[var(--accent-contrast)] shadow-xs transition-opacity hover:opacity-90"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Submit Tool</span>

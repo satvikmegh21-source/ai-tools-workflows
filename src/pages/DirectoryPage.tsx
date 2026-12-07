@@ -83,12 +83,11 @@ const titleContainerVariants: Variants = {
 };
 
 const titleLineVariants: Variants = {
-  hidden: { opacity: 0, y: 40, filter: 'blur(12px)' },
+  hidden: { opacity: 0, y: 18 },
   show: {
     opacity: 1,
     y: 0,
-    filter: 'blur(0px)',
-    transition: { type: 'spring', damping: 30, stiffness: 90, mass: 1.2 },
+    transition: { type: 'spring', damping: 28, stiffness: 120 },
   },
 };
 
@@ -96,17 +95,16 @@ const bodyContainerVariants: Variants = {
   hidden: { opacity: 0 },
   show: {
     opacity: 1,
-    transition: { staggerChildren: 0.13, delayChildren: 0.65 },
+    transition: { staggerChildren: 0.08, delayChildren: 0.16 },
   },
 };
 
 const bodyItemVariants: Variants = {
-  hidden: { opacity: 0, y: 14, filter: 'blur(4px)' },
+  hidden: { opacity: 0, y: 10 },
   show: {
     opacity: 1,
     y: 0,
-    filter: 'blur(0px)',
-    transition: { type: 'spring', damping: 22, stiffness: 110 },
+    transition: { type: 'spring', damping: 24, stiffness: 130 },
   },
 };
 
@@ -114,7 +112,7 @@ const footerContainerVariants: Variants = {
   hidden: { opacity: 0 },
   show: {
     opacity: 1,
-    transition: { staggerChildren: 0.08, delayChildren: 0.95 },
+    transition: { staggerChildren: 0.06, delayChildren: 0.25 },
   },
 };
 
@@ -135,7 +133,7 @@ function CountingNumber({ value }: { value: number }) {
   useEffect(() => {
     if (!isInView || !ref.current) return;
     if (prevRef.current === value) {
-      ref.current.textContent = value.toLocaleString();
+      ref.current.textContent = value.toLocaleString('en-US');
       return;
     }
     const startVal = prevRef.current;
@@ -145,7 +143,7 @@ function CountingNumber({ value }: { value: number }) {
       ease: [0.16, 1, 0.3, 1],
       onUpdate: (latest) => {
         if (ref.current) {
-          ref.current.textContent = Math.floor(latest).toLocaleString();
+          ref.current.textContent = Math.floor(latest).toLocaleString('en-US');
         }
       },
     });
@@ -154,7 +152,7 @@ function CountingNumber({ value }: { value: number }) {
 
   return (
     <span ref={ref} className="tabular-nums">
-      {value.toLocaleString()}
+      {value.toLocaleString('en-US')}
     </span>
   );
 }
@@ -435,11 +433,11 @@ export function DirectoryPage({
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-linear-to-r from-[#FAF9F5]/55 via-[#FAF9F5]/20 to-transparent"
+            className="absolute inset-0 bg-linear-to-r from-[#FAF9F5]/80 via-[#FAF9F5]/45 to-transparent"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-44 bg-linear-to-t from-[#FAF9F5]/85 via-[#FAF9F5]/40 to-transparent"
+            className="absolute inset-x-0 bottom-0 h-44 bg-linear-to-t from-[#FAF9F5]/90 via-[#FAF9F5]/50 to-transparent"
           />
         </div>
 
@@ -450,13 +448,13 @@ export function DirectoryPage({
               variants={supportVariants}
               initial="hidden"
               animate="show"
-              className="mb-7 flex items-center gap-3.5"
+              className="mb-7 flex flex-wrap items-center gap-3.5"
             >
-              <div className="flex -space-x-2.5">
+              <div className="flex shrink-0 items-center -space-x-2">
                 {tools.slice(0, 4).map((t) => (
                   <div
                     key={t.slug}
-                    className="h-8 w-8 overflow-hidden rounded-full border-2 border-[#FAF9F5] bg-white shadow-sm ring-1 ring-black/10"
+                    className="h-8 w-8 shrink-0 overflow-hidden rounded-full border-2 border-[#FAF9F5] bg-white shadow-sm ring-1 ring-black/10"
                   >
                     <ToolMonogram
                       name={t.name}
@@ -468,8 +466,8 @@ export function DirectoryPage({
                   </div>
                 ))}
               </div>
-              <p className="text-sm font-normal tracking-tight text-stone-800">
-                {totalIndexed} Hands-On Tested AI Tools
+              <p className="text-sm font-medium tracking-tight text-stone-900">
+                {totalIndexed} Hands-On Tested AI Tools &amp; Agents
               </p>
             </motion.div>
 
@@ -703,8 +701,7 @@ export function DirectoryPage({
               key={`${selectedType}-${selectedCategory}-${selectedPricing}-${sortBy}-${currentPage}-${debouncedSearch}`}
               variants={LANDING_CONTAINER_VARIANTS}
               initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 'some' }}
+              animate="visible"
               className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
             >
               {tools.map((tool, index) => (

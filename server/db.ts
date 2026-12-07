@@ -47,6 +47,22 @@ function resolveOrderBySql(
   return table[sort] ?? table.popular;
 }
 
+export class DatabaseConfigError extends Error {
+  readonly code = 'MISSING_DATABASE_URL';
+  readonly status = 503;
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'DatabaseConfigError';
+  }
+}
+
+function cleanEnvConnectionUrl(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+  return trimmed || undefined;
+}
+
 export interface DatabaseConnectionInfo {
   provider: 'neon-postgres' | 'sqlite';
   host: string;
@@ -342,99 +358,121 @@ function buildPgPoolConfig(connectionString: string, max: number) {
     lower.includes('localhost') ||
     lower.includes('127.0.0.1') ||
     lower.includes('@db:');
-  const hasExplicitSslMode = lower.includes('sslmode=');
+  const sslDisabled = lower.includes('sslmode=disable');
 
   return {
     connectionString,
     max,
     connectionTimeoutMillis: 10000,
     idleTimeoutMillis: 20000,
-    ...(isLocal || hasExplicitSslMode
+    ...(isLocal || sslDisabled
       ? {}
-      : { ssl: { rejectUnauthorized: false } }),
+      : {
+          ssl: lower.includes('sslmode=verify-full')
+            ? { rejectUnauthorized: true }
+            : { rejectUnauthorized: false },
+        }),
   };
 }
 
-async function ensurePostgresSchema(connectionString: string): Promise<void> {
-  const migrationPool = new Pool(buildPgPoolConfig(connectionString, 1));
+const POSTGRES_SCHEMA_SQL = `
+  CREATE TABLE IF NOT EXISTS tools (
+    id TEXT PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    tagline TEXT NOT NULL,
+    description TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (
+      category IN (
+        'LLMs & Chat',
+        'Image Generation',
+        'Video & Motion',
+        'Coding & Dev',
+        'Audio & Voice',
+        'Research & Search',
+        'Productivity'
+      )
+    ),
+    pricing_model TEXT NOT NULL CHECK (
+      pricing_model IN ('Free', 'Freemium', 'Paid', 'Open Source')
+    ),
+    official_url TEXT NOT NULL,
+    logo_url TEXT,
+    is_featured BOOLEAN NOT NULL DEFAULT FALSE,
+    upvotes_count INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'approved' CHECK (
+      status IN ('approved', 'pending', 'rejected')
+    ),
+    entry_type TEXT NOT NULL DEFAULT 'tool' CHECK (
+      entry_type IN ('tool', 'agent')
+    ),
+    repo_url TEXT,
+    agent_category TEXT,
+    framework_or_stack TEXT,
+    stars_count INTEGER NOT NULL DEFAULT 0
+  );
 
-  try {
-    await migrationPool.query(`
-      CREATE TABLE IF NOT EXISTS tools (
-        id TEXT PRIMARY KEY,
-        slug TEXT NOT NULL UNIQUE,
-        name TEXT NOT NULL,
-        tagline TEXT NOT NULL,
-        description TEXT NOT NULL,
-        category TEXT NOT NULL CHECK (
-          category IN (
-            'LLMs & Chat',
-            'Image Generation',
-            'Video & Motion',
-            'Coding & Dev',
-            'Audio & Voice',
-            'Research & Search',
-            'Productivity'
-          )
-        ),
-        pricing_model TEXT NOT NULL CHECK (
-          pricing_model IN ('Free', 'Freemium', 'Paid', 'Open Source')
-        ),
-        official_url TEXT NOT NULL,
-        logo_url TEXT,
-        is_featured BOOLEAN NOT NULL DEFAULT FALSE,
-        upvotes_count INTEGER NOT NULL DEFAULT 0,
-        created_at TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'approved' CHECK (
-          status IN ('approved', 'pending', 'rejected')
-        ),
-        entry_type TEXT NOT NULL DEFAULT 'tool' CHECK (
-          entry_type IN ('tool', 'agent')
-        ),
-        repo_url TEXT,
-        agent_category TEXT,
-        framework_or_stack TEXT,
-        stars_count INTEGER NOT NULL DEFAULT 0
+  ALTER TABLE tools ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'approved';
+  ALTER TABLE tools ADD COLUMN IF NOT EXISTS entry_type TEXT NOT NULL DEFAULT 'tool';
+  ALTER TABLE tools ADD COLUMN IF NOT EXISTS repo_url TEXT;
+  ALTER TABLE tools ADD COLUMN IF NOT EXISTS agent_category TEXT;
+  ALTER TABLE tools ADD COLUMN IF NOT EXISTS framework_or_stack TEXT;
+  ALTER TABLE tools ADD COLUMN IF NOT EXISTS stars_count INTEGER NOT NULL DEFAULT 0;
+  CREATE INDEX IF NOT EXISTS idx_tools_status ON tools(status);
+  CREATE INDEX IF NOT EXISTS idx_tools_entry_type ON tools(entry_type);
+  CREATE INDEX IF NOT EXISTS idx_tools_agent_category ON tools(agent_category);
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_tools_slug ON tools(slug);
+  CREATE INDEX IF NOT EXISTS idx_tools_category ON tools(category);
+  CREATE INDEX IF NOT EXISTS idx_tools_pricing ON tools(pricing_model);
+  CREATE INDEX IF NOT EXISTS idx_tools_upvotes ON tools(upvotes_count DESC);
+
+  CREATE TABLE IF NOT EXISTS usage_guides (
+    id TEXT PRIMARY KEY,
+    tool_id TEXT NOT NULL UNIQUE REFERENCES tools(id) ON DELETE CASCADE,
+    guide_slug TEXT NOT NULL UNIQUE,
+    overview TEXT NOT NULL,
+    steps JSONB NOT NULL,
+    starter_prompts JSONB NOT NULL,
+    best_practices JSONB NOT NULL,
+    agents JSONB NOT NULL DEFAULT '[]'::jsonb,
+    video_tutorial_url TEXT
+  );
+
+  ALTER TABLE usage_guides ADD COLUMN IF NOT EXISTS agents JSONB NOT NULL DEFAULT '[]'::jsonb;
+  ALTER TABLE usage_guides ADD COLUMN IF NOT EXISTS video_tutorial_url TEXT;
+  CREATE INDEX IF NOT EXISTS idx_usage_guides_tool_id ON usage_guides(tool_id);
+
+  CREATE TABLE IF NOT EXISTS subscribers (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL
+  );
+`;
+
+async function ensurePostgresSchema(
+  pool: Pool,
+  migrationConnectionString?: string,
+): Promise<void> {
+  if (migrationConnectionString) {
+    const migrationPool = new Pool(
+      buildPgPoolConfig(migrationConnectionString, 1),
+    );
+    try {
+      await migrationPool.query(POSTGRES_SCHEMA_SQL);
+      return;
+    } catch (err) {
+      console.warn(
+        '[db] Migration connection failed, falling back to primary pool:',
+        err instanceof Error ? err.message : 'unknown error',
       );
-
-      ALTER TABLE tools ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'approved';
-      ALTER TABLE tools ADD COLUMN IF NOT EXISTS entry_type TEXT NOT NULL DEFAULT 'tool';
-      ALTER TABLE tools ADD COLUMN IF NOT EXISTS repo_url TEXT;
-      ALTER TABLE tools ADD COLUMN IF NOT EXISTS agent_category TEXT;
-      ALTER TABLE tools ADD COLUMN IF NOT EXISTS framework_or_stack TEXT;
-      ALTER TABLE tools ADD COLUMN IF NOT EXISTS stars_count INTEGER NOT NULL DEFAULT 0;
-      CREATE INDEX IF NOT EXISTS idx_tools_status ON tools(status);
-      CREATE INDEX IF NOT EXISTS idx_tools_entry_type ON tools(entry_type);
-      CREATE INDEX IF NOT EXISTS idx_tools_agent_category ON tools(agent_category);
-
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_tools_slug ON tools(slug);
-      CREATE INDEX IF NOT EXISTS idx_tools_category ON tools(category);
-      CREATE INDEX IF NOT EXISTS idx_tools_pricing ON tools(pricing_model);
-      CREATE INDEX IF NOT EXISTS idx_tools_upvotes ON tools(upvotes_count DESC);
-
-      CREATE TABLE IF NOT EXISTS usage_guides (
-        id TEXT PRIMARY KEY,
-        tool_id TEXT NOT NULL UNIQUE REFERENCES tools(id) ON DELETE CASCADE,
-        guide_slug TEXT NOT NULL UNIQUE,
-        overview TEXT NOT NULL,
-        steps JSONB NOT NULL,
-        starter_prompts JSONB NOT NULL,
-        best_practices JSONB NOT NULL,
-        agents JSONB NOT NULL DEFAULT '[]'::jsonb,
-        video_tutorial_url TEXT
-      );
-
-      CREATE INDEX IF NOT EXISTS idx_usage_guides_tool_id ON usage_guides(tool_id);
-
-      CREATE TABLE IF NOT EXISTS subscribers (
-        id TEXT PRIMARY KEY,
-        email TEXT NOT NULL UNIQUE,
-        created_at TEXT NOT NULL
-      );
-    `);
-  } finally {
-    await migrationPool.end();
+    } finally {
+      await migrationPool.end().catch(() => {});
+    }
   }
+
+  await pool.query(POSTGRES_SCHEMA_SQL);
 }
 
 async function seedPostgresIfEmpty(client: PoolClient): Promise<void> {
@@ -442,76 +480,55 @@ async function seedPostgresIfEmpty(client: PoolClient): Promise<void> {
     'SELECT COUNT(*)::text AS total FROM tools',
   );
   const existingCount = Number(countRes.rows[0]?.total ?? '0');
+  if (existingCount > 0) {
+    return;
+  }
 
   await client.query('BEGIN');
   try {
-    if (existingCount === 0) {
-      for (const seed of SEED_TOOLS) {
-        const toolId = randomUUID();
-        const guideId = randomUUID();
-        await client.query(
-          `INSERT INTO tools (
-            id, slug, name, tagline, description, category, pricing_model,
-            official_url, logo_url, is_featured, upvotes_count, created_at
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-          [
-            toolId,
-            seed.slug,
-            seed.name,
-            seed.tagline,
-            seed.description,
-            seed.category,
-            seed.pricing_model,
-            seed.official_url,
-            seed.logo_url ?? null,
-            Boolean(seed.is_featured),
-            seed.upvotes_count,
-            seed.created_at,
-          ],
-        );
+    for (const seed of SEED_TOOLS) {
+      const toolId = randomUUID();
+      const guideId = randomUUID();
+      await client.query(
+        `INSERT INTO tools (
+          id, slug, name, tagline, description, category, pricing_model,
+          official_url, logo_url, is_featured, upvotes_count, created_at, status, entry_type
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'approved', 'tool')
+        ON CONFLICT (slug) DO NOTHING`,
+        [
+          toolId,
+          seed.slug,
+          seed.name,
+          seed.tagline,
+          seed.description,
+          seed.category,
+          seed.pricing_model,
+          seed.official_url,
+          seed.logo_url ?? null,
+          Boolean(seed.is_featured),
+          seed.upvotes_count,
+          seed.created_at,
+        ],
+      );
 
-        await client.query(
-          `INSERT INTO usage_guides (
-            id, tool_id, guide_slug, overview, steps, starter_prompts,
-            best_practices, agents, video_tutorial_url
-          ) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb, $9)`,
-          [
-            guideId,
-            toolId,
-            seed.slug,
-            seed.usage_guide.overview,
-            JSON.stringify(seed.usage_guide.steps),
-            JSON.stringify(seed.usage_guide.starter_prompts),
-            JSON.stringify(seed.usage_guide.best_practices),
-            JSON.stringify(seed.usage_guide.agents ?? []),
-            seed.usage_guide.video_tutorial_url ?? null,
-          ],
-        );
-      }
-    } else {
-      for (const seed of SEED_TOOLS) {
-        await client.query(
-          'UPDATE tools SET tagline = $1, description = $2 WHERE slug = $3',
-          [seed.tagline, seed.description, seed.slug],
-        );
-        await client.query(
-          `UPDATE usage_guides
-           SET overview = $1,
-               steps = $2::jsonb,
-               starter_prompts = $3::jsonb,
-               best_practices = $4::jsonb,
-               agents = $5::jsonb
-           WHERE guide_slug = $6`,
-          [
-            seed.usage_guide.overview,
-            JSON.stringify(seed.usage_guide.steps),
-            JSON.stringify(seed.usage_guide.starter_prompts),
-            JSON.stringify(seed.usage_guide.best_practices),
-            JSON.stringify(seed.usage_guide.agents ?? []),
-            seed.slug,
-          ],
-        );
-      }
+      await client.query(
+        `INSERT INTO usage_guides (
+          id, tool_id, guide_slug, overview, steps, starter_prompts,
+          best_practices, agents, video_tutorial_url
+        ) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb, $9)
+        ON CONFLICT (guide_slug) DO NOTHING`,
+        [
+          guideId,
+          toolId,
+          seed.slug,
+          seed.usage_guide.overview,
+          JSON.stringify(seed.usage_guide.steps),
+          JSON.stringify(seed.usage_guide.starter_prompts),
+          JSON.stringify(seed.usage_guide.best_practices),
+          JSON.stringify(seed.usage_guide.agents ?? []),
+          seed.usage_guide.video_tutorial_url ?? null,
+        ],
+      );
     }
     await client.query('COMMIT');
   } catch (err) {
@@ -525,10 +542,10 @@ async function createPostgresToolDatabase(
   migrationConnectionString?: string,
 ): Promise<ToolDatabase> {
   const connInfo = parsePostgresConnectionMeta(connectionString);
-  await ensurePostgresSchema(migrationConnectionString || connectionString);
-
   const poolMax = process.env.VERCEL ? 5 : 10;
   const pool = new Pool(buildPgPoolConfig(connectionString, poolMax));
+
+  await ensurePostgresSchema(pool, migrationConnectionString);
 
   const initClient = await pool.connect();
   try {
@@ -572,7 +589,7 @@ async function createPostgresToolDatabase(
       limit = 12,
     }) {
       const safePage = Math.max(1, Math.floor(page));
-      const safeLimit = Math.min(50, Math.max(1, Math.floor(limit)));
+      const safeLimit = Math.min(200, Math.max(1, Math.floor(limit)));
       const offset = (safePage - 1) * safeLimit;
 
       const whereClauses: string[] = ["t.status = 'approved'"];
@@ -620,7 +637,7 @@ async function createPostgresToolDatabase(
 
       const countCondition =
         entryType === 'tool' || entryType === 'agent'
-          ? `status = 'approved' AND entry_type = '${entryType}'`
+          ? `status = 'approved' AND COALESCE(entry_type, 'tool') = '${entryType}'`
           : "status = 'approved'";
 
       const groupByCol =
@@ -650,7 +667,7 @@ async function createPostgresToolDatabase(
             `SELECT COUNT(*)::text AS count FROM tools WHERE ${countCondition}`,
           ),
           pool.query<{ entry_type: string; count: string }>(
-            "SELECT entry_type, COUNT(*)::text AS count FROM tools WHERE status = 'approved' GROUP BY entry_type",
+            "SELECT COALESCE(entry_type, 'tool') AS entry_type, COUNT(*)::text AS count FROM tools WHERE status = 'approved' GROUP BY COALESCE(entry_type, 'tool')",
           ),
         ]);
 
@@ -1376,7 +1393,7 @@ async function createSqliteToolDatabase(
       limit = 12,
     }) {
       const safePage = Math.max(1, Math.floor(page));
-      const safeLimit = Math.min(50, Math.max(1, Math.floor(limit)));
+      const safeLimit = Math.min(200, Math.max(1, Math.floor(limit)));
       const offset = (safePage - 1) * safeLimit;
 
       const whereClauses: string[] = ["t.status = 'approved'"];
@@ -1921,13 +1938,13 @@ export async function createToolDatabase(
     return createSqliteToolDatabase(connectionOrPath);
   }
 
-  const databaseUrl = process.env.DATABASE_URL?.trim();
+  const databaseUrl = cleanEnvConnectionUrl(process.env.DATABASE_URL);
   if (!databaseUrl) {
-    throw new Error(
-      'DATABASE_URL is not configured. Check .env or pass an explicit database path for tests.',
+    throw new DatabaseConfigError(
+      'DATABASE_URL is not configured. Add your Neon connection string in .env or Vercel Environment Variables.',
     );
   }
 
-  const unpooledUrl = process.env.DATABASE_URL_UNPOOLED?.trim() || undefined;
+  const unpooledUrl = cleanEnvConnectionUrl(process.env.DATABASE_URL_UNPOOLED);
   return createPostgresToolDatabase(databaseUrl, unpooledUrl);
 }

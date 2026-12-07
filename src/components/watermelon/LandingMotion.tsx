@@ -13,18 +13,18 @@ export const LANDING_CONTAINER_VARIANTS: Variants = {
   visible: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.08,
-      delayChildren: 0.1,
+      staggerChildren: 0.04,
+      delayChildren: 0.02,
     },
   },
 };
 
 export const LANDING_ITEM_VARIANTS: Variants = {
-  hidden: { opacity: 0, y: 16 },
+  hidden: { opacity: 0, y: 12 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.75, ease: [0.2, 0, 0, 1] },
+    transition: { duration: 0.4, ease: [0.2, 0, 0, 1] },
   },
 };
 
@@ -43,7 +43,7 @@ export function LandingScrollSection({
       variants={LANDING_CONTAINER_VARIANTS}
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, amount: 'some' }}
+      viewport={{ once: true, amount: 0.02 }}
       className={className}
     >
       {children}

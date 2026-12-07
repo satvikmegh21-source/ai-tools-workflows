@@ -140,10 +140,22 @@ const listToolsQuerySchema = z.object({
     .union([z.literal(''), z.literal('All'), z.enum(PRICING_MODELS)])
     .optional()
     .default(''),
-  entryType: z.enum(['all', 'tool', 'agent']).optional().default('all'),
-  sort: z.enum(['popular', 'newest', 'name', 'featured']).optional().default('popular'),
-  page: z.coerce.number().int().min(1).max(500).optional().default(1),
-  limit: z.coerce.number().int().min(1).max(50).optional().default(12),
+  entryType: z.preprocess(
+    (v) => (v === '' || v === undefined ? undefined : v),
+    z.enum(['all', 'tool', 'agent']).default('all'),
+  ),
+  sort: z.preprocess(
+    (v) => (v === '' || v === undefined ? undefined : v),
+    z.enum(['popular', 'newest', 'name', 'featured']).default('popular'),
+  ),
+  page: z.preprocess(
+    (v) => (v === '' || v === undefined ? undefined : v),
+    z.coerce.number().int().min(1).max(500).default(1),
+  ),
+  limit: z.preprocess(
+    (v) => (v === '' || v === undefined ? undefined : v),
+    z.coerce.number().int().min(1).max(200).default(12),
+  ),
 });
 
 export function normalizeToolPayload(

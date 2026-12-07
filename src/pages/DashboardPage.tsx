@@ -87,7 +87,7 @@ export function DashboardPage({ onOpenSubmitModal }: DashboardPageProps) {
     const controller = new AbortController();
     setLoading(true);
     Promise.all([
-      fetchTools({ limit: 50, sort: 'popular', signal: controller.signal }),
+      fetchTools({ limit: 200, sort: 'popular', signal: controller.signal }),
       fetchSubscriberCount(controller.signal),
     ])
       .then(([res, subs]) => {
@@ -499,7 +499,7 @@ export function DashboardPage({ onOpenSubmitModal }: DashboardPageProps) {
                       {metric.label}
                     </p>
                     <p className="mt-2 font-mono-code text-3xl font-bold text-[var(--ink-primary)] tabular-nums">
-                      {loading ? '—' : metric.value.toLocaleString()}
+                      {loading ? '—' : metric.value.toLocaleString('en-US')}
                     </p>
                     <p className="mt-1.5 text-[11px] text-[var(--ink-muted)]">
                       {metric.note}
@@ -625,6 +625,8 @@ export function DashboardPage({ onOpenSubmitModal }: DashboardPageProps) {
                         />
                         <XAxis
                           dataKey="name"
+                          interval={0}
+                          padding={{ left: 20, right: 20 }}
                           tickLine={false}
                           axisLine={false}
                           tick={{

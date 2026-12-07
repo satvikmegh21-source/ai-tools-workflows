@@ -89,7 +89,7 @@ export function CategoryPage({
       category,
       pricing: pricing === 'All' ? undefined : pricing,
       sort: 'popular',
-      limit: 50,
+      limit: 200,
       signal: controller.signal,
     })
       .then((res) => setData(res))
@@ -229,8 +229,7 @@ export function CategoryPage({
             key={`${slug}-${pricing}`}
             variants={LANDING_CONTAINER_VARIANTS}
             initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 'some' }}
+            animate="visible"
             className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
           >
             {tools.map((tool, idx) => (

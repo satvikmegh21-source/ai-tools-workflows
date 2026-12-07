@@ -59,7 +59,7 @@ export function InlineShareToast({
               transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
               className="flex items-center gap-2.5"
             >
-              <span className="max-w-[160px] truncate text-xs font-medium text-[var(--ink-secondary)]">
+              <span className="max-w-[260px] truncate text-xs font-medium text-[var(--ink-secondary)] sm:max-w-xs">
                 {label}
               </span>
               <motion.button

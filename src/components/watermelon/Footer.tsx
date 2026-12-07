@@ -206,7 +206,9 @@ export function Footer({ onOpenSubmitModal, totalTools = 0 }: FooterProps) {
           <div className="flex items-center gap-2.5">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             <span className="font-mono-code text-[11px] font-semibold tracking-widest text-[var(--ink-secondary)] uppercase">
-              {totalTools} Tools Indexed • Tested by Satvik
+              {totalTools > 0
+                ? `${totalTools} Tools Indexed • Tested by Satvik`
+                : 'Curated AI Tools & Agents • Tested by Satvik'}
             </span>
           </div>
 

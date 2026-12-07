@@ -699,4 +699,62 @@ Multi-agent
     );
     assert.equal(typeof vercelHandler, 'function');
   });
+
+  it('handles empty query defaults, empty results, and structured 500 JSON error codes cleanly', async () => {
+    const emptyParamsRes = await fetch(
+      `${baseUrl}/api/tools?sort=&page=&limit=`,
+    );
+    assert.equal(emptyParamsRes.status, 200);
+    const emptyParamsBody = await emptyParamsRes.json();
+    assert.equal(emptyParamsBody.page, 1);
+    assert.equal(emptyParamsBody.pagination.limit, 12);
+
+    const noMatchRes = await fetch(
+      `${baseUrl}/api/tools?search=zzz-definitely-missing-tool-999&sort=popular&page=1&limit=12`,
+    );
+    assert.equal(noMatchRes.status, 200);
+    const noMatchBody = await noMatchRes.json();
+    assert.deepEqual(noMatchBody.tools, []);
+    assert.deepEqual(noMatchBody.items, []);
+    assert.equal(noMatchBody.total, 0);
+    assert.equal(noMatchBody.totalPages, 1);
+
+    // Verify 500 JSON payload includes safe code & redacted detail without secrets in non-prod
+    const failingDb = {
+      ...toolDb,
+      async listTools() {
+        const err = new Error(
+          'column "missing_col" does not exist on postgres://user:topsecret@db.neon.tech/neondb',
+        ) as Error & { code?: string };
+        err.code = '42703';
+        throw err;
+      },
+    } as unknown as ToolDatabase;
+
+    const failingApp = createApp(failingDb);
+    const failServer = await new Promise<
+      ReturnType<ReturnType<typeof createApp>['listen']>
+    >((resolve) => {
+      const s = failingApp.listen(0, '127.0.0.1', () => resolve(s));
+    });
+
+    try {
+      const addr = failServer.address() as AddressInfo;
+      const failRes = await fetch(
+        `http://127.0.0.1:${addr.port}/api/tools?sort=popular&page=1&limit=12`,
+      );
+      assert.equal(failRes.status, 500);
+      assert.match(
+        failRes.headers.get('content-type') ?? '',
+        /application\/json/i,
+      );
+      const failBody = await failRes.json();
+      assert.equal(failBody.error, 'Internal server error');
+      assert.equal(failBody.code, '42703');
+      assert.ok(failBody.detail);
+      assert.ok(!failBody.detail.includes('topsecret'));
+    } finally {
+      await new Promise<void>((resolve) => failServer.close(() => resolve()));
+    }
+  });
 });

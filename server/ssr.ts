@@ -170,7 +170,7 @@ export async function resolveRouteData(
     const toolsData = await toolDb.listTools({
       category,
       sort: 'popular',
-      limit: 50,
+      limit: 200,
     });
     return {
       routeType: 'category',

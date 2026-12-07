@@ -39,6 +39,67 @@ function loadLocalEnv(): void {
   }
 }
 
+function redactConnectionSecrets(message: string): string {
+  return message.replace(
+    /\b(postgres(?:ql)?:\/\/)([^:@\s]+):([^@\s]+)@/gi,
+    '$1***:***@',
+  );
+}
+
+function buildSafeApiErrorBody(
+  err: unknown,
+  fallbackMessage: string,
+): {
+  statusCode: number;
+  payload: { error: string; code?: string; detail?: string };
+} {
+  const errCode =
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    typeof (err as { code?: unknown }).code === 'string'
+      ? (err as { code: string }).code
+      : undefined;
+
+  const rawMessage = err instanceof Error ? err.message : '';
+  const redactedDetail = rawMessage
+    ? redactConnectionSecrets(rawMessage)
+    : undefined;
+
+  const isDbUnavailable =
+    errCode === 'MISSING_DATABASE_URL' ||
+    errCode === 'ECONNREFUSED' ||
+    errCode === 'ENOTFOUND' ||
+    errCode === 'ETIMEDOUT' ||
+    errCode === 'ECONNRESET' ||
+    errCode === '57P01' ||
+    errCode === '53300';
+
+  const statusCode = isDbUnavailable
+    ? 503
+    : typeof err === 'object' &&
+        err !== null &&
+        'status' in err &&
+        typeof (err as { status?: unknown }).status === 'number' &&
+        (err as { status: number }).status >= 400 &&
+        (err as { status: number }).status < 600
+      ? (err as { status: number }).status
+      : 500;
+
+  return {
+    statusCode,
+    payload: {
+      error: isDbUnavailable
+        ? 'Database service unavailable. Please check DATABASE_URL and database status.'
+        : fallbackMessage,
+      ...(errCode ? { code: errCode } : {}),
+      ...(process.env.NODE_ENV !== 'production' && redactedDetail
+        ? { detail: redactedDetail }
+        : {}),
+    },
+  };
+}
+
 export function createApp(toolDb: ToolDatabase) {
   loadLocalEnv();
   const app = express();
@@ -234,12 +295,20 @@ export function createApp(toolDb: ToolDatabase) {
         return;
       }
 
-      console.error('Unhandled server error on', req.path, err);
+      const logDetail =
+        err instanceof Error
+          ? redactConnectionSecrets(err.message)
+          : String(err);
+      console.error('Unhandled server error on', req.path, logDetail);
       if (apiRequest) {
+        const { statusCode, payload } = buildSafeApiErrorBody(
+          err,
+          'Internal server error',
+        );
         res
-          .status(500)
+          .status(statusCode)
           .type('application/json; charset=utf-8')
-          .json({ error: 'Internal server error' });
+          .json(payload);
         return;
       }
       res
@@ -325,13 +394,13 @@ export async function handleServerlessRequest(
   } catch (err) {
     console.error('[serverless] Failed to handle API request:', err);
     if (!res.headersSent) {
-      res.statusCode = 503;
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.end(
-        JSON.stringify({
-          error: 'Database or server initialization failed.',
-        }),
+      const { statusCode, payload } = buildSafeApiErrorBody(
+        err,
+        'Database or server initialization failed.',
       );
+      res.statusCode = statusCode;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify(payload));
     }
   }
 }

@@ -198,6 +198,7 @@ export function FilterBar({
           onCategoryChange={onCategoryChange}
           searchValue={searchValue}
           onSearchChange={onSearchChange}
+          layoutKey={selectedType}
         />
 
         {/* Secondary bar: Pricing filter, Result counter, Sort */}

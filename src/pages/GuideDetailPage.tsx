@@ -346,7 +346,7 @@ export function GuideDetailPage({
                         tool.stars_count > 0 && (
                           <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 font-mono-code text-[11px] font-medium text-amber-700 dark:text-amber-300">
                             <Star className="h-3 w-3 fill-current" aria-hidden="true" />
-                            {tool.stars_count.toLocaleString()} stars
+                            {tool.stars_count.toLocaleString('en-US')} stars
                           </span>
                         )}
                     </div>
