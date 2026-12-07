@@ -53,6 +53,12 @@ export function createApp(toolDb: ToolDatabase) {
   );
   app.use(express.json({ limit: '512kb' }));
 
+  // Ensure every /api and /api/* response declares application/json consistently
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    next();
+  });
+
   // Single-hop trailing-slash normalization (never chains redirects)
   app.use((req, res, next) => {
     if (
@@ -133,7 +139,10 @@ export function createApp(toolDb: ToolDatabase) {
   });
 
   app.use('/api', (_req, res) => {
-    res.status(404).json({ error: 'API endpoint not found' });
+    res
+      .status(404)
+      .type('application/json; charset=utf-8')
+      .json({ error: 'API endpoint not found' });
   });
 
   app.get('/robots.txt', (req, res) => {
@@ -166,7 +175,7 @@ export function createApp(toolDb: ToolDatabase) {
     );
   }
 
-  app.get(/^(?!\/api).*/, async (req, res, next) => {
+  app.get(/^(?!\/api(?:\/|$)).*/, async (req, res, next) => {
     try {
       const { statusCode, html } = await renderSsrPage(req, toolDb);
       res.status(statusCode).type('text/html; charset=utf-8').send(html);
@@ -175,23 +184,58 @@ export function createApp(toolDb: ToolDatabase) {
     }
   });
 
-  // Safe error boundary: never leak stack traces or SQL internals to callers
+  // Safe error boundary: never leak stack traces or return HTML on /api/* failures
   app.use(
     (err: unknown, req: Request, res: Response, _next: NextFunction): void => {
+      if (res.headersSent) return;
+      const apiRequest =
+        req.path === '/api' || req.path.startsWith('/api/');
+
       if (
         err instanceof SyntaxError &&
         'status' in err &&
         (err as { status?: number }).status === 400
       ) {
-        res.status(400).json({ error: 'Invalid JSON request body.' });
+        res
+          .status(400)
+          .type('application/json; charset=utf-8')
+          .json({ error: 'Invalid JSON request body.' });
         return;
       }
+
+      if (
+        typeof err === 'object' &&
+        err !== null &&
+        'status' in err &&
+        (err as { status?: number }).status === 413
+      ) {
+        res
+          .status(413)
+          .type('application/json; charset=utf-8')
+          .json({ error: 'Request payload too large.' });
+        return;
+      }
+
+      if (err instanceof URIError && apiRequest) {
+        res
+          .status(400)
+          .type('application/json; charset=utf-8')
+          .json({ error: 'Malformed API request path.' });
+        return;
+      }
+
       console.error('Unhandled server error on', req.path, err);
-      if (req.path.startsWith('/api/')) {
-        res.status(500).json({ error: 'Internal server error' });
+      if (apiRequest) {
+        res
+          .status(500)
+          .type('application/json; charset=utf-8')
+          .json({ error: 'Internal server error' });
         return;
       }
-      res.status(500).type('text/plain; charset=utf-8').send('Internal Server Error');
+      res
+        .status(500)
+        .type('text/plain; charset=utf-8')
+        .send('Internal Server Error');
     },
   );
 

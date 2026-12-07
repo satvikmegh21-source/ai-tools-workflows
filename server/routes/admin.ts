@@ -142,7 +142,7 @@ export function createAdminRouter(toolDb: ToolDatabase): Router {
     }
   });
 
-  router.post('/sync-agents', async (req, res, next) => {
+  router.post('/sync-agents', async (req, res) => {
     const parsed = syncAgentsBodySchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       res.status(400).json({
@@ -158,7 +158,12 @@ export function createAdminRouter(toolDb: ToolDatabase): Router {
       });
       res.json(summary);
     } catch (err) {
-      next(err);
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Unable to sync AI agents from GitHub registries.';
+      console.error('[admin/sync-agents] Failed:', message);
+      res.status(502).json({ error: message });
     }
   });
 

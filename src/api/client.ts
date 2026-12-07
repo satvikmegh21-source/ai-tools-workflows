@@ -21,21 +21,28 @@ export interface ListToolsParams {
   signal?: AbortSignal;
 }
 
-async function parseJsonSafe<T>(res: Response): Promise<T | null> {
-  const text = await res.text();
-  if (!text.trim()) return null;
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    return null;
+export class ApiClientError extends Error {
+  readonly status: number;
+  readonly routePath: string;
+
+  constructor(message: string, status: number, routePath: string) {
+    super(message);
+    this.name = 'ApiClientError';
+    this.status = status;
+    this.routePath = routePath;
   }
 }
 
-function extractApiError(
-  data: unknown,
-  fallback: string,
-  status?: number,
-): string {
+function stripUtf8Bom(text: string): string {
+  return text.replace(/^\uFEFF/, '');
+}
+
+function isJsonContentType(contentType: string): boolean {
+  const lower = contentType.toLowerCase();
+  return lower.includes('application/json') || lower.includes('+json');
+}
+
+function extractApiErrorMessage(data: unknown): string | null {
   if (
     data &&
     typeof data === 'object' &&
@@ -44,7 +51,86 @@ function extractApiError(
   ) {
     return (data as { error: string }).error;
   }
-  return status ? `${fallback} (${status})` : fallback;
+  return null;
+}
+
+/**
+ * Safely decodes an HTTP response expected to contain JSON:
+ * - Reads raw text first and strips any UTF-8 BOM.
+ * - Verifies `content-type` includes `application/json` before parsing JSON.
+ * - Throws an `ApiClientError` containing the HTTP status and route path if
+ *   the body is empty, non-JSON (such as an HTML error page), or malformed JSON.
+ */
+export async function parseJsonResponse<T>(
+  res: Response,
+  routePath: string,
+  fallbackError = 'Request failed',
+): Promise<T> {
+  let rawText = '';
+  try {
+    rawText = await res.text();
+  } catch {
+    throw new ApiClientError(
+      `Unable to read response body from ${routePath} (HTTP ${res.status})`,
+      res.status,
+      routePath,
+    );
+  }
+
+  const cleanText = stripUtf8Bom(rawText).trim();
+  const contentType = res.headers.get('content-type') ?? '';
+  const hasJsonHeader = isJsonContentType(contentType);
+
+  if (!hasJsonHeader) {
+    const kind = !cleanText
+      ? 'empty body'
+      : cleanText.startsWith('<')
+        ? 'HTML response'
+        : contentType || 'missing content-type';
+    throw new ApiClientError(
+      `Expected JSON from ${routePath} but received ${kind} (HTTP ${res.status})`,
+      res.status,
+      routePath,
+    );
+  }
+
+  if (!cleanText) {
+    throw new ApiClientError(
+      `Empty JSON response body from ${routePath} (HTTP ${res.status})`,
+      res.status,
+      routePath,
+    );
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleanText) as unknown;
+  } catch {
+    throw new ApiClientError(
+      `Malformed JSON payload from ${routePath} (HTTP ${res.status})`,
+      res.status,
+      routePath,
+    );
+  }
+
+  if (!res.ok) {
+    const serverMessage = extractApiErrorMessage(parsed);
+    const message = serverMessage
+      ? `${serverMessage} [${routePath} · HTTP ${res.status}]`
+      : `${fallbackError} from ${routePath} (HTTP ${res.status})`;
+    throw new ApiClientError(message, res.status, routePath);
+  }
+
+  return parsed as T;
+}
+
+export async function apiFetchJson<T>(
+  routePath: string,
+  init: RequestInit = {},
+  fallbackError = 'Request failed',
+): Promise<T> {
+  const res = await fetch(routePath, init);
+  return parseJsonResponse<T>(res, routePath, fallbackError);
 }
 
 export async function fetchTools(
@@ -66,15 +152,12 @@ export async function fetchTools(
   if (params.limit) qs.set('limit', String(params.limit));
 
   const query = qs.toString();
-  const res = await fetch(`/api/tools${query ? `?${query}` : ''}`, {
-    signal: params.signal,
-  });
-
-  const data = await parseJsonSafe<ToolsListResponse>(res);
-  if (!res.ok || !data) {
-    throw new Error(extractApiError(data, 'Failed to fetch tools', res.status));
-  }
-  return data;
+  const routePath = `/api/tools${query ? `?${query}` : ''}`;
+  return apiFetchJson<ToolsListResponse>(
+    routePath,
+    { signal: params.signal },
+    'Failed to fetch tools',
+  );
 }
 
 export async function fetchAgents(
@@ -93,273 +176,232 @@ export async function fetchAgents(
   if (params.limit) qs.set('limit', String(params.limit));
 
   const query = qs.toString();
-  const res = await fetch(`/api/agents${query ? `?${query}` : ''}`, {
-    signal: params.signal,
-  });
-
-  const data = await parseJsonSafe<ToolsListResponse>(res);
-  if (!res.ok || !data) {
-    throw new Error(extractApiError(data, 'Failed to fetch AI agents', res.status));
-  }
-  return data;
+  const routePath = `/api/agents${query ? `?${query}` : ''}`;
+  return apiFetchJson<ToolsListResponse>(
+    routePath,
+    { signal: params.signal },
+    'Failed to fetch AI agents',
+  );
 }
 
 export async function fetchToolBySlug(
   slug: string,
   signal?: AbortSignal,
 ): Promise<ToolWithGuide> {
-  const res = await fetch(`/api/tools/${encodeURIComponent(slug)}`, {
-    signal,
-  });
-
-  if (res.status === 404) {
+  const routePath = `/api/tools/${encodeURIComponent(slug)}`;
+  const res = await fetch(routePath, { signal });
+  const contentType = res.headers.get('content-type') ?? '';
+  if (res.status === 404 && isJsonContentType(contentType)) {
     throw new Error('NOT_FOUND');
   }
-  const data = await parseJsonSafe<ToolWithGuide>(res);
-  if (!res.ok || !data) {
-    throw new Error(extractApiError(data, 'Failed to load guide', res.status));
-  }
-  return data;
+  return parseJsonResponse<ToolWithGuide>(
+    res,
+    routePath,
+    'Failed to load guide',
+  );
 }
 
 export async function upvoteToolBySlug(
   slug: string,
 ): Promise<{ slug: string; upvotes_count: number }> {
-  const res = await fetch(`/api/tools/${encodeURIComponent(slug)}/upvote`, {
-    method: 'POST',
-    credentials: 'include',
-  });
-  const data = await parseJsonSafe<{ slug: string; upvotes_count: number }>(res);
-  if (!res.ok || !data) {
-    throw new Error(
-      extractApiError(data, 'Failed to upvote tool', res.status),
-    );
-  }
-  return data;
+  const routePath = `/api/tools/${encodeURIComponent(slug)}/upvote`;
+  return apiFetchJson<{ slug: string; upvotes_count: number }>(
+    routePath,
+    {
+      method: 'POST',
+      credentials: 'include',
+    },
+    'Failed to upvote tool',
+  );
 }
 
 export async function fetchAdminSession(): Promise<AdminAuthState> {
-  const res = await fetch('/api/auth/me', {
-    credentials: 'include',
-  });
-  if (!res.ok) {
+  try {
+    return await apiFetchJson<AdminAuthState>(
+      '/api/auth/me',
+      { credentials: 'include' },
+      'Failed to check admin session',
+    );
+  } catch {
     return { isAdmin: false, email: null, username: null };
   }
-  const data = await parseJsonSafe<AdminAuthState>(res);
-  return data ?? { isAdmin: false, email: null, username: null };
 }
 
 export async function loginAdmin(
   email: string,
   password: string,
 ): Promise<AdminAuthState> {
-  const res = await fetch('/api/auth/login', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
-
-  const data = await parseJsonSafe<AdminAuthState>(res);
-  if (!res.ok || !data) {
-    throw new Error(
-      extractApiError(data, 'Invalid admin email or password.', res.status),
-    );
-  }
-  return data;
+  return apiFetchJson<AdminAuthState>(
+    '/api/auth/login',
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    },
+    'Invalid admin email or password.',
+  );
 }
 
 export async function logoutAdmin(): Promise<AdminAuthState> {
-  const res = await fetch('/api/auth/logout', {
-    method: 'POST',
-    credentials: 'include',
-  });
-  if (!res.ok) {
+  try {
+    return await apiFetchJson<AdminAuthState>(
+      '/api/auth/logout',
+      {
+        method: 'POST',
+        credentials: 'include',
+      },
+      'Failed to sign out',
+    );
+  } catch {
     return { isAdmin: false, email: null, username: null };
   }
-  const data = await parseJsonSafe<AdminAuthState>(res);
-  return data ?? { isAdmin: false, email: null, username: null };
 }
 
 export async function submitCommunityTool(
   payload: CreateToolPayload,
 ): Promise<ToolWithGuide> {
-  const res = await fetch('/api/tools/submit', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-
-  const data = await parseJsonSafe<ToolWithGuide>(res);
-  if (!res.ok || !data) {
-    throw new Error(
-      extractApiError(
-        data,
-        'Unable to submit tool. Please check your inputs.',
-        res.status,
-      ),
-    );
-  }
-
-  return data;
+  return apiFetchJson<ToolWithGuide>(
+    '/api/tools/submit',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    'Unable to submit tool. Please check your inputs.',
+  );
 }
 
 export async function createTool(
   payload: CreateToolPayload,
 ): Promise<ToolWithGuide> {
-  const res = await fetch('/api/admin/tools', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-
-  const data = await parseJsonSafe<ToolWithGuide>(res);
-  if (!res.ok || !data) {
-    throw new Error(
-      extractApiError(
-        data,
-        'Unable to publish tool. Please check your inputs.',
-        res.status,
-      ),
-    );
-  }
-
-  return data;
+  return apiFetchJson<ToolWithGuide>(
+    '/api/admin/tools',
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    'Unable to publish tool. Please check your inputs.',
+  );
 }
 
 export async function fetchAdminTools(): Promise<Tool[]> {
-  const res = await fetch('/api/admin/tools', {
-    credentials: 'include',
-  });
-  if (res.status === 401) {
-    throw new Error('UNAUTHORIZED');
-  }
-  const data = await parseJsonSafe<{ tools: Tool[] }>(res);
-  if (!res.ok || !data) {
-    throw new Error(
-      extractApiError(data, 'Failed to fetch admin tools', res.status),
+  try {
+    const data = await apiFetchJson<{ tools: Tool[] }>(
+      '/api/admin/tools',
+      { credentials: 'include' },
+      'Failed to fetch admin tools',
     );
+    return data.tools;
+  } catch (err) {
+    if (err instanceof ApiClientError && err.status === 401) {
+      throw new Error('UNAUTHORIZED');
+    }
+    throw err;
   }
-  return data.tools;
 }
 
 export async function adminUpdateTool(
   slug: string,
   payload: UpdateToolPayload,
 ): Promise<ToolWithGuide> {
-  const res = await fetch(`/api/admin/tools/${encodeURIComponent(slug)}`, {
-    method: 'PATCH',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const data = await parseJsonSafe<ToolWithGuide>(res);
-  if (!res.ok || !data) {
-    throw new Error(
-      extractApiError(data, 'Unable to update tool.', res.status),
-    );
-  }
-  return data;
+  const routePath = `/api/admin/tools/${encodeURIComponent(slug)}`;
+  return apiFetchJson<ToolWithGuide>(
+    routePath,
+    {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    'Unable to update tool.',
+  );
 }
 
 export async function adminApproveTool(slug: string): Promise<Tool> {
-  const res = await fetch(
-    `/api/admin/tools/${encodeURIComponent(slug)}/approve`,
+  const routePath = `/api/admin/tools/${encodeURIComponent(slug)}/approve`;
+  return apiFetchJson<Tool>(
+    routePath,
     {
       method: 'POST',
       credentials: 'include',
     },
+    'Unable to approve tool.',
   );
-  const data = await parseJsonSafe<Tool>(res);
-  if (!res.ok || !data) {
-    throw new Error(
-      extractApiError(data, 'Unable to approve tool.', res.status),
-    );
-  }
-  return data;
 }
 
 export async function adminRejectTool(slug: string): Promise<Tool> {
-  const res = await fetch(
-    `/api/admin/tools/${encodeURIComponent(slug)}/reject`,
+  const routePath = `/api/admin/tools/${encodeURIComponent(slug)}/reject`;
+  return apiFetchJson<Tool>(
+    routePath,
     {
       method: 'POST',
       credentials: 'include',
     },
+    'Unable to reject tool.',
   );
-  const data = await parseJsonSafe<Tool>(res);
-  if (!res.ok || !data) {
-    throw new Error(
-      extractApiError(data, 'Unable to reject tool.', res.status),
-    );
-  }
-  return data;
 }
 
 export async function adminDeleteTool(slug: string): Promise<void> {
-  const res = await fetch(`/api/admin/tools/${encodeURIComponent(slug)}`, {
-    method: 'DELETE',
-    credentials: 'include',
-  });
-  if (!res.ok) {
-    const data = await parseJsonSafe(res);
-    throw new Error(
-      extractApiError(data, 'Unable to delete tool.', res.status),
-    );
-  }
+  const routePath = `/api/admin/tools/${encodeURIComponent(slug)}`;
+  await apiFetchJson<{ deleted?: boolean }>(
+    routePath,
+    {
+      method: 'DELETE',
+      credentials: 'include',
+    },
+    'Unable to delete tool.',
+  );
 }
 
 export async function adminSyncAgents(
   maxAgents = 75,
 ): Promise<AgentSyncSummary> {
-  const res = await fetch('/api/admin/sync-agents', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ maxAgents }),
-  });
-  if (res.status === 401) {
-    throw new Error('UNAUTHORIZED');
-  }
-  const data = await parseJsonSafe<AgentSyncSummary>(res);
-  if (!res.ok || !data) {
-    throw new Error(
-      extractApiError(data, 'Failed to sync AI agents from GitHub.', res.status),
+  try {
+    return await apiFetchJson<AgentSyncSummary>(
+      '/api/admin/sync-agents',
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ maxAgents }),
+      },
+      'Failed to sync AI agents from GitHub.',
     );
+  } catch (err) {
+    if (err instanceof ApiClientError && err.status === 401) {
+      throw new Error('UNAUTHORIZED');
+    }
+    throw err;
   }
-  return data;
 }
 
 export async function subscribeDigest(
   email: string,
 ): Promise<{ email: string; created: boolean; total: number }> {
-  const res = await fetch('/api/subscribers', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email }),
-  });
-
-  const data = await parseJsonSafe<{
-    email: string;
-    created: boolean;
-    total: number;
-  }>(res);
-  if (!res.ok || !data) {
-    throw new Error(
-      extractApiError(data, 'Unable to subscribe with that email.', res.status),
-    );
-  }
-  return data;
+  return apiFetchJson<{ email: string; created: boolean; total: number }>(
+    '/api/subscribers',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    },
+    'Unable to subscribe with that email.',
+  );
 }
 
 export async function fetchSubscriberCount(
   signal?: AbortSignal,
 ): Promise<{ total: number }> {
-  const res = await fetch('/api/subscribers/count', { signal });
-  if (!res.ok) {
+  try {
+    return await apiFetchJson<{ total: number }>(
+      '/api/subscribers/count',
+      { signal },
+      'Failed to load subscriber count',
+    );
+  } catch {
     return { total: 0 };
   }
-  const data = await parseJsonSafe<{ total: number }>(res);
-  return data ?? { total: 0 };
 }

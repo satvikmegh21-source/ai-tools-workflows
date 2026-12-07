@@ -583,11 +583,62 @@ export function deduplicateFetchedAgents(
     .slice(0, maxAgents);
 }
 
+interface FetchedSourcePayload {
+  text: string;
+  status: number;
+  contentType: string;
+}
+
+function stripUtf8Bom(text: string): string {
+  return text.replace(/^\uFEFF/, '');
+}
+
+export function safeParseJsonPayload(
+  rawText: string,
+  sourceName: string,
+  status = 200,
+  contentType = 'application/json',
+): unknown {
+  const cleanText = stripUtf8Bom(rawText).trim();
+  const lowerType = contentType.toLowerCase();
+
+  if (
+    lowerType &&
+    !lowerType.includes('application/json') &&
+    !lowerType.includes('+json')
+  ) {
+    console.warn(
+      `[agent-sync] Non-JSON content-type (${contentType}) from ${sourceName} (HTTP ${status})`,
+    );
+    throw new Error(
+      `Unexpected non-JSON response (${contentType}) from ${sourceName} (HTTP ${status})`,
+    );
+  }
+
+  if (!cleanText) {
+    console.warn(
+      `[agent-sync] Empty JSON payload from ${sourceName} (HTTP ${status})`,
+    );
+    throw new Error(`Empty response from ${sourceName} (HTTP ${status})`);
+  }
+
+  try {
+    return JSON.parse(cleanText) as unknown;
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'Invalid JSON';
+    console.warn(
+      `[agent-sync] Malformed JSON from ${sourceName} (HTTP ${status}, content-type: ${contentType || 'unknown'}): ${reason}`,
+    );
+    throw new Error(`Invalid JSON payload from ${sourceName} (HTTP ${status})`);
+  }
+}
+
 async function fetchSourceText(
   fetchFn: typeof fetch,
+  sourceName: string,
   url: string,
   accept: string,
-): Promise<string> {
+): Promise<FetchedSourcePayload> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
   try {
@@ -598,10 +649,28 @@ async function fetchSourceText(
       },
       signal: controller.signal,
     });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+    const contentType = res.headers.get('content-type') ?? '';
+    let rawText = '';
+    try {
+      rawText = await res.text();
+    } catch {
+      throw new Error(
+        `Failed reading body from ${sourceName} (HTTP ${res.status})`,
+      );
     }
-    return await res.text();
+
+    const cleanText = stripUtf8Bom(rawText);
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status} from ${sourceName}`);
+    }
+    if (!cleanText.trim()) {
+      throw new Error(`Empty response body from ${sourceName} (HTTP ${res.status})`);
+    }
+    return {
+      text: cleanText,
+      status: res.status,
+      contentType,
+    };
   } finally {
     clearTimeout(timeout);
   }
@@ -621,33 +690,46 @@ export async function syncAgentsFromFreeRegistries(
     name: string;
     url: string;
     accept: string;
-    parse: (text: string) => RawFetchedAgent[];
+    parse: (payload: FetchedSourcePayload) => RawFetchedAgent[];
   }> = [
     {
       name: 'GitHub Search API (topic:ai-agent, stars>500)',
       url: GITHUB_SEARCH_AGENTS_URL,
       accept: 'application/vnd.github+json',
-      parse: (text) => parseGitHubSearchAgents(JSON.parse(text)),
+      parse: (payload) =>
+        parseGitHubSearchAgents(
+          safeParseJsonPayload(
+            payload.text,
+            'GitHub Search API',
+            payload.status,
+            payload.contentType,
+          ),
+        ),
     },
     {
       name: 'aloth/awesome-ai-agents',
       url: ALOTH_AWESOME_AGENTS_URL,
       accept: 'text/plain',
-      parse: (text) => parseAwesomeBulletsMarkdown(text),
+      parse: (payload) => parseAwesomeBulletsMarkdown(payload.text),
     },
     {
       name: 'e2b-dev/awesome-ai-agents',
       url: E2B_AWESOME_AGENTS_URL,
       accept: 'text/plain',
-      parse: (text) => parseE2bAwesomeMarkdown(text),
+      parse: (payload) => parseE2bAwesomeMarkdown(payload.text),
     },
   ];
 
   const settled = await Promise.all(
     tasks.map(async (src) => {
       try {
-        const text = await fetchSourceText(fetchFn, src.url, src.accept);
-        const parsed = src.parse(text);
+        const payload = await fetchSourceText(
+          fetchFn,
+          src.name,
+          src.url,
+          src.accept,
+        );
+        const parsed = src.parse(payload);
         return {
           report: {
             name: src.name,
@@ -658,13 +740,15 @@ export async function syncAgentsFromFreeRegistries(
           items: parsed,
         };
       } catch (err) {
+        const message = err instanceof Error ? err.message : 'Fetch failed';
+        console.warn(`[agent-sync] Source "${src.name}" failed: ${message}`);
         return {
           report: {
             name: src.name,
             url: src.url,
             fetched: 0,
             ok: false,
-            error: err instanceof Error ? err.message : 'Fetch failed',
+            error: message,
           } satisfies AgentSyncSourceReport,
           items: [] as RawFetchedAgent[],
         };

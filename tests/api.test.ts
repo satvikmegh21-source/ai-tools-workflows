@@ -8,8 +8,10 @@ import {
   parseAwesomeBulletsMarkdown,
   parseE2bAwesomeMarkdown,
   parseGitHubSearchAgents,
+  safeParseJsonPayload,
   syncAgentsFromFreeRegistries,
 } from '../server/services/agentSyncService';
+import { ApiClientError, parseJsonResponse } from '../src/api/client';
 
 describe('AI Tools Directory API', () => {
   let toolDb: ToolDatabase;
@@ -403,7 +405,7 @@ Multi-agent
               },
             ],
           }),
-          { status: 200 },
+          { status: 200, headers: { 'content-type': 'application/json' } },
         );
       }
       if (url.includes('aloth/awesome-ai-agents')) {
@@ -461,5 +463,125 @@ Multi-agent
     ]);
     assert.equal(merged.length, 1);
     assert.equal(merged[0].stars_count, 42000);
+  });
+
+  it('safely handles HTML 404/500 responses, empty payloads, UTF-8 BOM, and malformed JSON across client, API, and sync', async () => {
+    // 1. Client parseJsonResponse rejects HTML 500 without throwing SyntaxError: JSON.parse
+    const htmlRes = new Response('<!DOCTYPE html><html><body>Server Error</body></html>', {
+      status: 500,
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    });
+    await assert.rejects(
+      () => parseJsonResponse(htmlRes, '/api/agents', 'Failed to fetch AI agents'),
+      (err: unknown) => {
+        assert.ok(err instanceof ApiClientError);
+        assert.equal(err.status, 500);
+        assert.equal(err.routePath, '/api/agents');
+        assert.match(err.message, /\/api\/agents/);
+        assert.match(err.message, /500/);
+        assert.ok(!err.message.includes('JSON.parse'));
+        return true;
+      },
+    );
+
+    // 2. Client parseJsonResponse handles empty payload gracefully
+    const emptyRes = new Response('', {
+      status: 502,
+      headers: { 'content-type': 'application/json' },
+    });
+    await assert.rejects(
+      () => parseJsonResponse(emptyRes, '/api/tools'),
+      (err: unknown) => {
+        assert.ok(err instanceof ApiClientError);
+        assert.equal(err.status, 502);
+        assert.equal(err.routePath, '/api/tools');
+        assert.match(err.message, /Empty JSON response body/);
+        return true;
+      },
+    );
+
+    // 3. Client parseJsonResponse handles malformed JSON starting with 'R' without raw JSON.parse error
+    const malformedJsonRes = new Response('Rate limit exceeded', {
+      status: 429,
+      headers: { 'content-type': 'application/json' },
+    });
+    await assert.rejects(
+      () => parseJsonResponse(malformedJsonRes, '/api/admin/sync-agents'),
+      (err: unknown) => {
+        assert.ok(err instanceof ApiClientError);
+        assert.equal(err.status, 429);
+        assert.match(err.message, /Malformed JSON payload/);
+        assert.match(err.message, /\/api\/admin\/sync-agents/);
+        return true;
+      },
+    );
+
+    // 4. Client parseJsonResponse strips UTF-8 BOM from valid JSON payloads
+    const bomRes = new Response('\uFEFF{"ok":true,"count":3}', {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' },
+    });
+    const parsedBom = await parseJsonResponse<{ ok: boolean; count: number }>(
+      bomRes,
+      '/api/health',
+    );
+    assert.deepEqual(parsedBom, { ok: true, count: 3 });
+
+    // 5. Server /api/* error & missing endpoints always return Content-Type: application/json
+    const apiRootMissing = await fetch(`${baseUrl}/api`);
+    assert.equal(apiRootMissing.status, 404);
+    assert.match(
+      apiRootMissing.headers.get('content-type') ?? '',
+      /application\/json/i,
+    );
+    const apiRootJson = await apiRootMissing.json();
+    assert.equal(apiRootJson.error, 'API endpoint not found');
+
+    const badJsonPost = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'Rate-broken-body',
+    });
+    assert.equal(badJsonPost.status, 400);
+    assert.match(
+      badJsonPost.headers.get('content-type') ?? '',
+      /application\/json/i,
+    );
+    const badJsonBody = await badJsonPost.json();
+    assert.equal(badJsonBody.error, 'Invalid JSON request body.');
+
+    // 6. Sync service safeParseJsonPayload & partial non-JSON upstream failure
+    assert.throws(
+      () => safeParseJsonPayload('<!DOCTYPE html>', 'GitHub Search API', 503, 'text/html'),
+      /Unexpected non-JSON response/,
+    );
+    assert.deepEqual(
+      safeParseJsonPayload('\uFEFF{"items":[]}', 'GitHub Search API', 200, 'application/json'),
+      { items: [] },
+    );
+
+    const partialResilientSync = await syncAgentsFromFreeRegistries(toolDb, {
+      fetchFn: async (input) => {
+        const url = String(input);
+        if (url.includes('api.github.com')) {
+          return new Response('<html>502 Bad Gateway</html>', {
+            status: 200,
+            headers: { 'content-type': 'text/html' },
+          });
+        }
+        if (url.includes('aloth/awesome-ai-agents')) {
+          return new Response(
+            `## Frameworks\n### Coding\n- [Safe Sync Agent](https://github.com/example/safe-sync-agent) — Resilient coding agent synced when another upstream returns HTML.\n`,
+            { status: 200, headers: { 'content-type': 'text/plain' } },
+          );
+        }
+        return new Response('', { status: 200 });
+      },
+    });
+    assert.equal(partialResilientSync.imported, 1);
+    assert.equal(partialResilientSync.sources[0].ok, false);
+    assert.match(partialResilientSync.sources[0].error ?? '', /non-JSON response/i);
+    assert.equal(partialResilientSync.sources[1].ok, true);
+    assert.equal(partialResilientSync.sources[2].ok, false);
   });
 });
