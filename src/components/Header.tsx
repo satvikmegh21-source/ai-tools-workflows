@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowUpRight,
+  Bot,
   ChevronDown,
   Command,
   Cpu,
@@ -167,7 +168,15 @@ export function Header({
                 to="/"
                 className="rounded-xl px-3 py-1.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
               >
-                Directory
+                AI Tools
+              </Link>
+
+              <Link
+                to="/?type=agent#directory"
+                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+              >
+                <Bot className="h-3.5 w-3.5 text-[var(--ink-primary)]" aria-hidden="true" />
+                <span>AI Agents</span>
               </Link>
 
               <Link
@@ -534,7 +543,15 @@ export function Header({
                 onClick={() => setMobileMenuOpen(false)}
                 className="block py-2 text-base font-medium text-[var(--ink-primary)]"
               >
-                Directory
+                AI Tools
+              </Link>
+              <Link
+                to="/?type=agent#directory"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-2 py-2 text-base font-medium text-[var(--ink-primary)]"
+              >
+                <Bot className="h-4 w-4 text-[var(--ink-primary)]" aria-hidden="true" />
+                <span>AI Agents</span>
               </Link>
               <Link
                 to="/about"

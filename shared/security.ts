@@ -34,3 +34,23 @@ export function sanitizeHttpUrl(
 export function isSafeHttpUrl(raw: string | null | undefined): boolean {
   return sanitizeHttpUrl(raw) !== null;
 }
+
+/**
+ * Normalizes http(s) URLs into a canonical host+path key for deduplicating
+ * repositories and product homepages across open-source registries.
+ */
+export function normalizeDedupUrl(raw: string | null | undefined): string | null {
+  const safe = sanitizeHttpUrl(raw);
+  if (!safe) return null;
+  try {
+    const parsed = new URL(safe);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    const pathname = parsed.pathname
+      .replace(/\.git$/i, '')
+      .replace(/\/+$/, '')
+      .toLowerCase();
+    return `${host}${pathname || ''}`;
+  } catch {
+    return null;
+  }
+}

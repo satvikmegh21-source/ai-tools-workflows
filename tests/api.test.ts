@@ -3,6 +3,13 @@ import type { AddressInfo } from 'node:net';
 import { after, before, describe, it } from 'node:test';
 import { createToolDatabase, type ToolDatabase } from '../server/db';
 import { createApp } from '../server/index';
+import {
+  deduplicateFetchedAgents,
+  parseAwesomeBulletsMarkdown,
+  parseE2bAwesomeMarkdown,
+  parseGitHubSearchAgents,
+  syncAgentsFromFreeRegistries,
+} from '../server/services/agentSyncService';
 
 describe('AI Tools Directory API', () => {
   let toolDb: ToolDatabase;
@@ -320,5 +327,139 @@ describe('AI Tools Directory API', () => {
       r.json(),
     );
     assert.equal(afterSubs.total, 1);
+  });
+
+  it('requires admin auth on POST /api/admin/sync-agents and serves filtered GET /api/agents', async () => {
+    const unauthSync = await fetch(`${baseUrl}/api/admin/sync-agents`, {
+      method: 'POST',
+    });
+    assert.equal(unauthSync.status, 401);
+
+    const ghSample = parseGitHubSearchAgents({
+      items: [
+        {
+          name: 'browser-use',
+          full_name: 'browser-use/browser-use',
+          html_url: 'https://github.com/browser-use/browser-use',
+          homepage: 'https://browser-use.com',
+          description: 'Make websites accessible for AI agents via Playwright.',
+          stargazers_count: 42000,
+          language: 'Python',
+          topics: ['ai-agent', 'browser'],
+        },
+        {
+          name: 'evil-xss-agent',
+          html_url: 'javascript:alert(1)',
+          description: 'Malicious javascript URL should be stripped.',
+          stargazers_count: 9999,
+        },
+      ],
+    });
+    assert.equal(ghSample.length, 1);
+    assert.equal(ghSample[0].starsCount, 42000);
+
+    const alothSample = parseAwesomeBulletsMarkdown(`
+## Frameworks & Libraries
+### Multi-Agent Orchestration
+- [AG2](https://github.com/ag2ai/ag2) — Successor to AutoGen multi-agent framework for collaborative AI workflows.
+### Research Papers
+- [Ignored Paper](https://arxiv.org/abs/2401.00001) — Should not be imported as a runnable agent.
+`);
+    assert.equal(alothSample.length, 1);
+    assert.equal(alothSample[0].name, 'AG2');
+
+    const e2bSample = parseE2bAwesomeMarkdown(`
+# Open source projects
+## [AgentGPT](https://agentgpt.reworkd.ai/)
+Browser-based autonomous GPT agent workspace
+<details>
+### Category
+Multi-agent
+### Description
+- No-code autonomous goal planner running in the browser.
+### Links
+- [Website](https://agentgpt.reworkd.ai/)
+- [GitHub](https://github.com/reworkd/AgentGPT)
+</details>
+`);
+    assert.equal(e2bSample.length, 1);
+    assert.equal(e2bSample[0].repoUrl, 'https://github.com/reworkd/AgentGPT');
+
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes('api.github.com')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                name: 'browser-use',
+                full_name: 'browser-use/browser-use',
+                html_url: 'https://github.com/browser-use/browser-use',
+                homepage: 'https://browser-use.com',
+                description: 'Make websites accessible for AI agents via Playwright.',
+                stargazers_count: 42000,
+                language: 'Python',
+                topics: ['ai-agent', 'browser'],
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('aloth/awesome-ai-agents')) {
+        return new Response(
+          `## Frameworks\n### Coding\n- [Aider](https://github.com/Aider-AI/aider) — AI pair programming directly in your git terminal.\n- [Browser Use](https://github.com/browser-use/browser-use/) — Duplicate URL across sources should merge cleanly.\n`,
+          { status: 200 },
+        );
+      }
+      return new Response(
+        `## [AgentGPT](https://agentgpt.reworkd.ai/)\nBrowser-based autonomous agent workspace\n<details>\n### Category\nMulti-agent\n### Description\n- Assigns goals and coordinates steps autonomously.\n### Links\n- [GitHub](https://github.com/reworkd/AgentGPT)\n</details>\n`,
+        { status: 200 },
+      );
+    };
+
+    const firstSync = await syncAgentsFromFreeRegistries(toolDb, {
+      fetchFn: mockFetch,
+    });
+    assert.equal(firstSync.imported, 3);
+    assert.equal(firstSync.updated, 0);
+
+    // Re-running with identical data should skip instead of creating duplicates
+    const secondSync = await syncAgentsFromFreeRegistries(toolDb, {
+      fetchFn: mockFetch,
+    });
+    assert.equal(secondSync.imported, 0);
+    assert.equal(secondSync.updated, 0);
+    assert.equal(secondSync.skipped, 3);
+
+    const agentsRes = await fetch(
+      `${baseUrl}/api/agents?category=${encodeURIComponent('Browser & Computer Use')}&pricing=${encodeURIComponent('Open Source')}&search=browser`,
+    );
+    assert.equal(agentsRes.status, 200);
+    const agentsBody = await agentsRes.json();
+    assert.equal(agentsBody.agents.length, 1);
+    assert.equal(agentsBody.agents[0].entry_type, 'agent');
+    assert.equal(agentsBody.agents[0].stars_count, 42000);
+    assert.ok(agentsBody.entryCounts.agent >= 3);
+
+    const guideRes = await fetch(`${baseUrl}/api/tools/browser-use`);
+    assert.equal(guideRes.status, 200);
+    const guideBody = await guideRes.json();
+    assert.ok(guideBody.usage_guide.steps.length >= 3);
+
+    // Verify deduplicateFetchedAgents merges stars cleanly
+    const merged = deduplicateFetchedAgents([
+      ...ghSample,
+      {
+        name: 'Browser Use Duplicate',
+        websiteUrl: 'https://browser-use.com/',
+        repoUrl: 'https://github.com/browser-use/browser-use.git',
+        tagline: 'Duplicate agent entry',
+        description: 'Duplicate agent description with lower stars',
+        starsCount: 100,
+      },
+    ]);
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].stars_count, 42000);
   });
 });

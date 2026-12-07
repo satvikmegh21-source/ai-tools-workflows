@@ -12,7 +12,7 @@ import {
   securityHeadersMiddleware,
 } from './middleware/security';
 import { createAdminRouter } from './routes/admin';
-import { createToolsRouter } from './routes/tools';
+import { createAgentsRouter, createToolsRouter } from './routes/tools';
 import {
   buildRobotsTxt,
   buildSitemapXml,
@@ -95,6 +95,7 @@ export function createApp(toolDb: ToolDatabase) {
   app.use('/api/auth', createAuthRouter());
   app.use('/api/admin', createAdminRouter(toolDb));
   app.use('/api/tools', createToolsRouter(toolDb));
+  app.use('/api/agents', createAgentsRouter(toolDb));
 
   const subscriberSchema = z.object({
     email: z.string().trim().email('Please enter a valid email address').max(160),
@@ -129,6 +130,10 @@ export function createApp(toolDb: ToolDatabase) {
     } catch (err) {
       next(err);
     }
+  });
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found' });
   });
 
   app.get('/robots.txt', (req, res) => {

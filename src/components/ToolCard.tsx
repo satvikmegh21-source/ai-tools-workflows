@@ -5,7 +5,9 @@ import {
   ArrowUpRight,
   Bot,
   ChevronDown,
+  GitBranch,
   Sparkles,
+  Star,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { sanitizeHttpUrl } from '@shared/security';
@@ -33,6 +35,13 @@ const PRICING_BADGE_STYLES: Record<PricingModel, string> = {
   'Open Source':
     'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-500/25 dark:bg-sky-500/10 dark:text-sky-300',
 };
+
+function formatStarsCount(stars: number): string {
+  if (stars >= 1000) {
+    return `${(stars / 1000).toFixed(stars >= 10000 ? 0 : 1)}k`;
+  }
+  return String(stars);
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -178,6 +187,12 @@ export function ToolCard({
                       {tool.name}
                     </Link>
                   </h2>
+                  {tool.entry_type === 'agent' && (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono-code text-[10px] font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-300">
+                      <Bot className="h-2.5 w-2.5" aria-hidden="true" />
+                      Agent
+                    </span>
+                  )}
                   {tool.is_featured && (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2 py-0.5 font-mono-code text-[10px] font-medium tracking-wider text-[var(--ink-secondary)] uppercase">
                       <Sparkles
@@ -191,14 +206,29 @@ export function ToolCard({
 
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <span className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-page)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
-                    {tool.category}
+                    {tool.entry_type === 'agent' && tool.agent_category
+                      ? tool.agent_category
+                      : tool.category}
                   </span>
                   <span
                     className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${PRICING_BADGE_STYLES[tool.pricing_model]}`}
                   >
                     {tool.pricing_model}
                   </span>
+                  {tool.entry_type === 'agent' &&
+                    typeof tool.stars_count === 'number' &&
+                    tool.stars_count > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 font-mono-code text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                        <Star className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                        {formatStarsCount(tool.stars_count)}
+                      </span>
+                    )}
                 </div>
+                {tool.entry_type === 'agent' && tool.framework_or_stack && (
+                  <p className="mt-1 truncate font-mono-code text-[10px] text-[var(--ink-muted)]">
+                    Stack: {tool.framework_or_stack}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -282,18 +312,37 @@ export function ToolCard({
             compact ? 'mt-4' : 'mt-6'
           }`}
         >
-          <a
-            href={sanitizeHttpUrl(tool.official_url) ?? '#'}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group/ext tactile-press inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-page)] px-3.5 py-2 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]"
-          >
-            <span>Visit Tool</span>
-            <ArrowUpRight
-              className="arrow-external-icon h-3.5 w-3.5 text-[var(--ink-muted)]"
-              aria-hidden="true"
-            />
-          </a>
+          <div className="flex items-center gap-2">
+            <a
+              href={sanitizeHttpUrl(tool.official_url) ?? '#'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group/ext tactile-press inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-page)] px-3.5 py-2 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]"
+            >
+              <span>
+                {tool.entry_type === 'agent' ? 'Visit Agent' : 'Visit Tool'}
+              </span>
+              <ArrowUpRight
+                className="arrow-external-icon h-3.5 w-3.5 text-[var(--ink-muted)]"
+                aria-hidden="true"
+              />
+            </a>
+
+            {tool.entry_type === 'agent' &&
+              sanitizeHttpUrl(tool.repo_url) &&
+              sanitizeHttpUrl(tool.repo_url) !== sanitizeHttpUrl(tool.official_url) && (
+                <a
+                  href={sanitizeHttpUrl(tool.repo_url) ?? '#'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Open GitHub Repository"
+                  aria-label={`${tool.name} GitHub repository`}
+                  className="tactile-press inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-page)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                >
+                  <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              )}
+          </div>
 
           <Link to={`/guide/${tool.slug}`} className="group/int">
             <ShimmerButton

@@ -26,11 +26,12 @@ import {
 } from '@shared/seo';
 import {
   TOOL_CATEGORIES,
+  type EntryType,
   type SortOption,
   type Tool,
   type ToolsListResponse,
 } from '@shared/types';
-import { fetchTools, upvoteToolBySlug } from '@/api/client';
+import { fetchAgents, fetchTools, upvoteToolBySlug } from '@/api/client';
 import { FeaturedSpotlight } from '@/components/FeaturedSpotlight';
 import { FilterBar } from '@/components/FilterBar';
 import { Header } from '@/components/Header';
@@ -169,6 +170,9 @@ export function DirectoryPage({
   const { settings } = useWorkspace();
 
   const urlSearch = searchParams.get('search') ?? '';
+  const urlTypeParam = searchParams.get('type');
+  const selectedType: 'all' | EntryType =
+    urlTypeParam === 'agent' || urlTypeParam === 'tool' ? urlTypeParam : 'all';
   const selectedCategory = searchParams.get('category') ?? 'All';
   const selectedPricing = searchParams.get('pricing') ?? 'All';
   const urlSort = searchParams.get('sort');
@@ -183,6 +187,7 @@ export function DirectoryPage({
 
   const isDefaultView =
     !urlSearch &&
+    selectedType === 'all' &&
     selectedCategory === 'All' &&
     selectedPricing === 'All' &&
     sortBy === 'popular' &&
@@ -236,15 +241,27 @@ export function DirectoryPage({
       setLoading(true);
       setError(null);
       try {
-        const result = await fetchTools({
-          search: debouncedSearch,
-          category: selectedCategory,
-          pricing: selectedPricing,
-          sort: sortBy,
-          page: currentPage,
-          limit: PAGE_LIMIT,
-          signal,
-        });
+        const result =
+          selectedType === 'agent'
+            ? await fetchAgents({
+                search: debouncedSearch,
+                category: selectedCategory,
+                pricing: selectedPricing,
+                sort: sortBy,
+                page: currentPage,
+                limit: PAGE_LIMIT,
+                signal,
+              })
+            : await fetchTools({
+                search: debouncedSearch,
+                category: selectedCategory,
+                pricing: selectedPricing,
+                entryType: selectedType,
+                sort: sortBy,
+                page: currentPage,
+                limit: PAGE_LIMIT,
+                signal,
+              });
         setData(result);
       } catch (err) {
         if ((err as Error).name === 'AbortError') return;
@@ -257,6 +274,7 @@ export function DirectoryPage({
     },
     [
       debouncedSearch,
+      selectedType,
       selectedCategory,
       selectedPricing,
       sortBy,
@@ -277,10 +295,13 @@ export function DirectoryPage({
 
   const updateFilter = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
-    if (!value || value === 'All') {
+    if (!value || value === 'All' || (key === 'type' && value === 'all')) {
       next.delete(key);
     } else {
       next.set(key, value);
+    }
+    if (key === 'type') {
+      next.delete('category');
     }
     if (key !== 'page') {
       next.delete('page');
@@ -348,11 +369,13 @@ export function DirectoryPage({
     totalPages: 1,
   };
   const categoryCounts = data?.categoryCounts ?? {};
-  const totalIndexed = categoryCounts.All ?? pagination.total;
+  const entryCounts = data?.entryCounts;
+  const totalIndexed = entryCounts?.all ?? categoryCounts.All ?? pagination.total;
   const totalUpvotesVisible = tools.reduce((sum, t) => sum + t.upvotes_count, 0);
   const featuredTools = tools.filter((t) => t.is_featured);
   const hasActiveFilters =
     Boolean(debouncedSearch) ||
+    selectedType !== 'all' ||
     selectedCategory !== 'All' ||
     selectedPricing !== 'All';
 
@@ -630,6 +653,8 @@ export function DirectoryPage({
         )}
 
       <FilterBar
+        selectedType={selectedType}
+        onTypeChange={(entryType) => updateFilter('type', entryType)}
         selectedCategory={selectedCategory}
         onCategoryChange={(cat) => updateFilter('category', cat)}
         selectedPricing={selectedPricing}
@@ -640,6 +665,7 @@ export function DirectoryPage({
         onSearchChange={setSearchInput}
         totalResults={pagination.total}
         categoryCounts={categoryCounts}
+        entryCounts={entryCounts}
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-12 px-4 py-8 sm:px-6 lg:px-8">
@@ -674,7 +700,7 @@ export function DirectoryPage({
         ) : (
           <>
             <motion.div
-              key={`${selectedCategory}-${selectedPricing}-${sortBy}-${currentPage}-${debouncedSearch}`}
+              key={`${selectedType}-${selectedCategory}-${selectedPricing}-${sortBy}-${currentPage}-${debouncedSearch}`}
               variants={LANDING_CONTAINER_VARIANTS}
               initial="hidden"
               whileInView="visible"

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Bot,
   CheckCircle2,
   ExternalLink,
   Lock,
   LogOut,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
@@ -18,6 +20,8 @@ import {
   PRICING_MODELS,
   TOOL_CATEGORIES,
   type AdminAuthState,
+  type AgentSyncSummary,
+  type EntryType,
   type PricingModel,
   type Tool,
   type ToolCategory,
@@ -27,6 +31,7 @@ import {
   adminApproveTool,
   adminDeleteTool,
   adminRejectTool,
+  adminSyncAgents,
   adminUpdateTool,
   fetchAdminTools,
   loginAdmin,
@@ -66,8 +71,11 @@ export function AdminPage({
   const [loadingTools, setLoadingTools] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [typeFilter, setTypeFilter] = useState<'all' | EntryType>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [busySlug, setBusySlug] = useState<string | null>(null);
+  const [syncingAgents, setSyncingAgents] = useState(false);
+  const [syncSummary, setSyncSummary] = useState<AgentSyncSummary | null>(null);
 
   const [editingTool, setEditingTool] = useState<Tool | null>(null);
   const [editName, setEditName] = useState('');
@@ -194,6 +202,27 @@ export function AdminPage({
     setEditFeatured(tool.is_featured);
   };
 
+  const handleSyncAgents = async () => {
+    setSyncingAgents(true);
+    setActionError(null);
+    setSyncSummary(null);
+    try {
+      const summary = await adminSyncAgents(75);
+      setSyncSummary(summary);
+      await loadTools();
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to sync AI agents.';
+      if (msg === 'UNAUTHORIZED') {
+        onAuthChange({ isAdmin: false, email: null, username: null });
+      } else {
+        setActionError(msg);
+      }
+    } finally {
+      setSyncingAgents(false);
+    }
+  };
+
   const handleSaveEdit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!editingTool) return;
@@ -228,12 +257,14 @@ export function AdminPage({
     let pending = 0;
     let approved = 0;
     let rejected = 0;
+    let agents = 0;
     for (const tool of tools) {
       if (tool.status === 'pending') pending += 1;
       else if (tool.status === 'rejected') rejected += 1;
       else approved += 1;
+      if (tool.entry_type === 'agent') agents += 1;
     }
-    return { all: tools.length, pending, approved, rejected };
+    return { all: tools.length, pending, approved, rejected, agents };
   }, [tools]);
 
   const filteredTools = useMemo(() => {
@@ -241,14 +272,17 @@ export function AdminPage({
     return tools.filter((tool) => {
       const st = tool.status ?? 'approved';
       if (statusFilter !== 'all' && st !== statusFilter) return false;
+      if (typeFilter !== 'all' && (tool.entry_type ?? 'tool') !== typeFilter)
+        return false;
       if (!q) return true;
       return (
         tool.name.toLowerCase().includes(q) ||
         tool.slug.toLowerCase().includes(q) ||
-        tool.category.toLowerCase().includes(q)
+        tool.category.toLowerCase().includes(q) ||
+        (tool.agent_category ?? '').toLowerCase().includes(q)
       );
     });
-  }, [tools, statusFilter, searchQuery]);
+  }, [tools, statusFilter, typeFilter, searchQuery]);
 
   if (!authLoaded) {
     return (
@@ -379,6 +413,19 @@ export function AdminPage({
 
             <button
               type="button"
+              onClick={() => void handleSyncAgents()}
+              disabled={syncingAgents}
+              className="tactile-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20 disabled:opacity-60 dark:text-emerald-300"
+            >
+              <RefreshCw
+                className={cn('h-3.5 w-3.5', syncingAgents && 'animate-spin')}
+                aria-hidden="true"
+              />
+              <span>{syncingAgents ? 'Syncing Agents...' : 'Sync GitHub Agents'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onOpenSubmitModal}
               className="tactile-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-[var(--accent-contrast)] hover:opacity-90"
             >
@@ -399,9 +446,10 @@ export function AdminPage({
       </header>
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
           {[
-            { label: 'Total Tools', value: counts.all },
+            { label: 'Total Indexed', value: counts.all },
+            { label: 'AI Agents', value: counts.agents },
             { label: 'Pending Review', value: counts.pending },
             { label: 'Approved Live', value: counts.approved },
             { label: 'Rejected', value: counts.rejected },
@@ -419,6 +467,36 @@ export function AdminPage({
             </div>
           ))}
         </div>
+
+        {syncSummary && (
+          <div
+            role="status"
+            className="flex flex-col justify-between gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-900 dark:text-emerald-200 sm:flex-row sm:items-center"
+          >
+            <div>
+              <p className="font-semibold">
+                GitHub AI Agent Sync Complete — {syncSummary.imported} imported,{' '}
+                {syncSummary.updated} updated, {syncSummary.skipped} skipped (
+                {syncSummary.totalFetched} unique agents processed)
+              </p>
+              <p className="mt-0.5 opacity-85">
+                {syncSummary.sources
+                  .map(
+                    (s) =>
+                      `${s.name}: ${s.ok ? `${s.fetched} parsed` : `error (${s.error ?? 'failed'})`}`,
+                  )
+                  .join(' · ')}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSyncSummary(null)}
+              className="self-start rounded-lg px-2 py-1 text-[11px] font-medium hover:bg-emerald-500/20 sm:self-center"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -438,6 +516,30 @@ export function AdminPage({
                   'cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors',
                   statusFilter === key
                     ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                    : 'border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+
+            <span className="mx-1 h-4 w-px bg-[var(--border-subtle)]" />
+
+            {(
+              [
+                ['all', 'All Types'],
+                ['tool', 'Tools'],
+                ['agent', `Agents (${counts.agents})`],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTypeFilter(key)}
+                className={cn(
+                  'cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors',
+                  typeFilter === key
+                    ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                     : 'border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]',
                 )}
               >
@@ -501,6 +603,12 @@ export function AdminPage({
                           <span className="truncate text-sm font-semibold text-[var(--ink-primary)]">
                             {tool.name}
                           </span>
+                          {tool.entry_type === 'agent' && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              <Bot className="h-2.5 w-2.5" aria-hidden="true" />
+                              Agent
+                            </span>
+                          )}
                           <span
                             className={cn(
                               'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase',
@@ -515,7 +623,9 @@ export function AdminPage({
                             {status}
                           </span>
                           <span className="rounded-full border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] text-[var(--ink-secondary)]">
-                            {tool.category}
+                            {tool.entry_type === 'agent' && tool.agent_category
+                              ? tool.agent_category
+                              : tool.category}
                           </span>
                           <span className="text-[11px] text-[var(--ink-muted)]">
                             {tool.upvotes_count} upvotes

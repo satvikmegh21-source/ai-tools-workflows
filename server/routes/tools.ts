@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { isSafeHttpUrl, isValidSlug } from '@shared/security';
-import { TOOL_CATEGORIES, PRICING_MODELS } from '@shared/types';
+import {
+  AGENT_CATEGORIES,
+  ENTRY_TYPES,
+  PRICING_MODELS,
+  TOOL_CATEGORIES,
+} from '@shared/types';
 import { requireAdmin } from '../auth';
 import type { ToolDatabase } from '../db';
 import {
@@ -44,6 +49,11 @@ export const createToolSchema = z.object({
   official_url: safeRequiredHttpUrl,
   logo_url: safeOptionalHttpUrl,
   is_featured: z.boolean().optional(),
+  entry_type: z.enum(ENTRY_TYPES).optional().default('tool'),
+  repo_url: safeOptionalHttpUrl,
+  agent_category: z.enum(AGENT_CATEGORIES).nullable().optional(),
+  framework_or_stack: z.string().trim().max(80).nullable().optional(),
+  stars_count: z.coerce.number().int().min(0).max(5_000_000).optional(),
   usage_guide: z.object({
     overview: z
       .string()
@@ -100,18 +110,29 @@ export const updateToolSchema = z.object({
   logo_url: safeOptionalHttpUrl,
   is_featured: z.boolean().optional(),
   status: z.enum(['approved', 'pending', 'rejected']).optional(),
+  entry_type: z.enum(ENTRY_TYPES).optional(),
+  repo_url: safeOptionalHttpUrl,
+  agent_category: z.enum(AGENT_CATEGORIES).nullable().optional(),
+  framework_or_stack: z.string().trim().max(80).nullable().optional(),
+  stars_count: z.coerce.number().int().min(0).max(5_000_000).optional(),
 });
 
 const listToolsQuerySchema = z.object({
   search: z.string().trim().max(100).optional().default(''),
   category: z
-    .union([z.literal(''), z.literal('All'), z.enum(TOOL_CATEGORIES)])
+    .union([
+      z.literal(''),
+      z.literal('All'),
+      z.enum(TOOL_CATEGORIES),
+      z.enum(AGENT_CATEGORIES),
+    ])
     .optional()
     .default(''),
   pricing: z
     .union([z.literal(''), z.literal('All'), z.enum(PRICING_MODELS)])
     .optional()
     .default(''),
+  entryType: z.enum(['all', 'tool', 'agent']).optional().default('all'),
   sort: z.enum(['popular', 'newest']).optional().default('popular'),
   page: z.coerce.number().int().min(1).max(500).optional().default(1),
   limit: z.coerce.number().int().min(1).max(50).optional().default(12),
@@ -282,6 +303,36 @@ export function createToolsRouter(toolDb: ToolDatabase): Router {
         return;
       }
       res.json({ deleted: true, slug });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  return router;
+}
+
+export function createAgentsRouter(toolDb: ToolDatabase): Router {
+  const router = Router();
+
+  router.get('/', async (req, res, next) => {
+    const parsed = listToolsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Invalid query parameters',
+        details: parsed.error.flatten(),
+      });
+      return;
+    }
+
+    try {
+      const result = await toolDb.listTools({
+        ...parsed.data,
+        entryType: 'agent',
+      });
+      res.json({
+        ...result,
+        agents: result.tools,
+      });
     } catch (err) {
       next(err);
     }

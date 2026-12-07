@@ -97,6 +97,10 @@ export async function resolveRouteData(
     const pricing =
       typeof req.query.pricing === 'string' ? req.query.pricing : '';
     const sort = req.query.sort === 'newest' ? 'newest' : 'popular';
+    const typeParam =
+      typeof req.query.type === 'string' ? req.query.type : 'all';
+    const entryType =
+      typeParam === 'agent' || typeParam === 'tool' ? typeParam : 'all';
     const pageRaw = Number.parseInt(String(req.query.page ?? '1'), 10);
     const page = Number.isFinite(pageRaw) && pageRaw > 0 ? pageRaw : 1;
 
@@ -104,11 +108,12 @@ export async function resolveRouteData(
       search,
       category,
       pricing,
+      entryType,
       sort,
       page,
       limit: 12,
     });
-    const totalAll = toolsData.categoryCounts.All ?? toolsData.pagination.total;
+    const totalAll = toolsData.entryCounts?.all ?? toolsData.categoryCounts.All ?? toolsData.pagination.total;
     return {
       routeType: 'home',
       path: pathname,

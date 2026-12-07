@@ -1,12 +1,21 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { isValidSlug } from '@shared/security';
 import { requireAdmin } from '../auth';
 import type { ToolDatabase } from '../db';
+import { syncAgentsFromFreeRegistries } from '../services/agentSyncService';
 import {
   createToolSchema,
   normalizeToolPayload,
   updateToolSchema,
 } from './tools';
+
+const syncAgentsBodySchema = z
+  .object({
+    maxAgents: z.coerce.number().int().min(10).max(120).optional(),
+  })
+  .optional()
+  .default({});
 
 export function createAdminRouter(toolDb: ToolDatabase): Router {
   const router = Router();
@@ -128,6 +137,26 @@ export function createAdminRouter(toolDb: ToolDatabase): Router {
         return;
       }
       res.json({ deleted: true, slug });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/sync-agents', async (req, res, next) => {
+    const parsed = syncAgentsBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Invalid sync configuration',
+        details: parsed.error.flatten(),
+      });
+      return;
+    }
+
+    try {
+      const summary = await syncAgentsFromFreeRegistries(toolDb, {
+        maxAgents: parsed.data.maxAgents,
+      });
+      res.json(summary);
     } catch (err) {
       next(err);
     }

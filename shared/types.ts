@@ -1,3 +1,18 @@
+export const ENTRY_TYPES = ['tool', 'agent'] as const;
+
+export type EntryType = (typeof ENTRY_TYPES)[number];
+
+export const AGENT_CATEGORIES = [
+  'Coding',
+  'Browser & Computer Use',
+  'Multi-Agent Orchestration',
+  'Research & Search',
+  'Personal Assistant',
+  'Workflow Automation',
+] as const;
+
+export type AgentCategory = (typeof AGENT_CATEGORIES)[number];
+
 export const TOOL_CATEGORIES = [
   'LLMs & Chat',
   'Image Generation',
@@ -9,6 +24,16 @@ export const TOOL_CATEGORIES = [
 ] as const;
 
 export type ToolCategory = (typeof TOOL_CATEGORIES)[number];
+
+export const AGENT_CATEGORY_TO_TOOL_CATEGORY: Record<AgentCategory, ToolCategory> =
+  {
+    Coding: 'Coding & Dev',
+    'Browser & Computer Use': 'Productivity',
+    'Multi-Agent Orchestration': 'Coding & Dev',
+    'Research & Search': 'Research & Search',
+    'Personal Assistant': 'LLMs & Chat',
+    'Workflow Automation': 'Productivity',
+  };
 
 export const PRICING_MODELS = [
   'Free',
@@ -64,6 +89,11 @@ export interface Tool {
   upvotes_count: number;
   created_at: string;
   status?: ToolStatus;
+  entry_type?: EntryType;
+  repo_url?: string | null;
+  agent_category?: AgentCategory | null;
+  framework_or_stack?: string | null;
+  stars_count?: number;
   agents?: ToolAgent[];
 }
 
@@ -81,6 +111,11 @@ export interface ToolsListResponse {
     totalPages: number;
   };
   categoryCounts: Record<string, number>;
+  entryCounts?: {
+    all: number;
+    tool: number;
+    agent: number;
+  };
 }
 
 export type UpdateToolPayload = Partial<
@@ -94,6 +129,11 @@ export type UpdateToolPayload = Partial<
     | 'official_url'
     | 'logo_url'
     | 'is_featured'
+    | 'entry_type'
+    | 'repo_url'
+    | 'agent_category'
+    | 'framework_or_stack'
+    | 'stars_count'
   >
 > & {
   status?: ToolStatus;
@@ -109,6 +149,11 @@ export interface CreateToolPayload {
   official_url: string;
   logo_url?: string | null;
   is_featured?: boolean;
+  entry_type?: EntryType;
+  repo_url?: string | null;
+  agent_category?: AgentCategory | null;
+  framework_or_stack?: string | null;
+  stars_count?: number;
   usage_guide: {
     overview: string;
     steps: GuideStep[];
@@ -117,6 +162,22 @@ export interface CreateToolPayload {
     agents?: ToolAgent[];
     video_tutorial_url?: string | null;
   };
+}
+
+export interface AgentSyncSourceReport {
+  name: string;
+  url: string;
+  fetched: number;
+  ok: boolean;
+  error?: string;
+}
+
+export interface AgentSyncSummary {
+  imported: number;
+  updated: number;
+  skipped: number;
+  totalFetched: number;
+  sources: AgentSyncSourceReport[];
 }
 
 export type ToolStatus = 'approved' | 'pending' | 'rejected';

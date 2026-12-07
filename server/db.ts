@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { Pool, type PoolClient } from 'pg';
 import type {
+  AgentCategory,
   CreateToolPayload,
+  EntryType,
   GuideStep,
   PricingModel,
   SortOption,
@@ -17,6 +19,7 @@ import type {
   UpdateToolPayload,
   UsageGuide,
 } from '@shared/types';
+import { normalizeDedupUrl } from '@shared/security';
 import { SEED_TOOLS } from './seedData';
 
 export interface DatabaseConnectionInfo {
@@ -33,6 +36,28 @@ export interface DatabasePingResult extends DatabaseConnectionInfo {
   subscribersCount: number;
 }
 
+export interface UpsertAgentInput {
+  slug: string;
+  name: string;
+  tagline: string;
+  description: string;
+  category: ToolCategory;
+  agent_category: AgentCategory;
+  pricing_model: PricingModel;
+  official_url: string;
+  repo_url: string | null;
+  logo_url?: string | null;
+  framework_or_stack: string | null;
+  stars_count: number;
+  usage_guide: CreateToolPayload['usage_guide'];
+}
+
+export interface UpsertAgentsResult {
+  imported: number;
+  updated: number;
+  skipped: number;
+}
+
 export interface ToolDatabase {
   getConnectionInfo(): DatabaseConnectionInfo;
   ping(): Promise<DatabasePingResult>;
@@ -40,6 +65,7 @@ export interface ToolDatabase {
     search?: string;
     category?: string;
     pricing?: string;
+    entryType?: 'all' | EntryType;
     sort?: SortOption;
     page?: number;
     limit?: number;
@@ -52,6 +78,11 @@ export interface ToolDatabase {
       totalPages: number;
     };
     categoryCounts: Record<string, number>;
+    entryCounts?: {
+      all: number;
+      tool: number;
+      agent: number;
+    };
   }>;
   listAdminTools(): Promise<Tool[]>;
   getToolBySlug(slug: string): Promise<ToolWithGuide | null>;
@@ -71,6 +102,7 @@ export interface ToolDatabase {
     payload: CreateToolPayload,
     initialStatus?: ToolStatus,
   ): Promise<ToolWithGuide>;
+  upsertSyncedAgents(agents: UpsertAgentInput[]): Promise<UpsertAgentsResult>;
   updateTool(slug: string, payload: UpdateToolPayload): Promise<ToolWithGuide | null>;
   updateToolStatus(slug: string, status: ToolStatus): Promise<Tool | null>;
   deleteToolBySlug(slug: string): Promise<boolean>;
@@ -95,7 +127,28 @@ interface RawToolRow {
   upvotes_count: number | string;
   created_at: string | Date;
   status?: string | null;
+  entry_type?: string | null;
+  repo_url?: string | null;
+  agent_category?: string | null;
+  framework_or_stack?: string | null;
+  stars_count?: number | string | null;
   agents_json?: string | ToolAgent[] | null;
+}
+
+interface ExistingDedupRow {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string;
+  description: string;
+  category: string;
+  pricing_model: string;
+  official_url: string;
+  repo_url: string | null;
+  entry_type: string | null;
+  agent_category: string | null;
+  framework_or_stack: string | null;
+  stars_count: number | string | null;
 }
 
 interface RawGuideRow {
@@ -145,9 +198,63 @@ function mapToolRow(row: RawToolRow): Tool {
     upvotes_count: Number(row.upvotes_count ?? 0),
     created_at: normalizeCreatedAt(row.created_at),
     status: (row.status as ToolStatus | undefined) || 'approved',
+    entry_type: row.entry_type === 'agent' ? 'agent' : 'tool',
+    repo_url: row.repo_url ?? null,
+    agent_category: (row.agent_category as AgentCategory | null) ?? null,
+    framework_or_stack: row.framework_or_stack ?? null,
+    stars_count: Number(row.stars_count ?? 0),
     agents:
       row.agents_json !== undefined ? parseAgents(row.agents_json) : undefined,
   };
+}
+
+function buildDedupIndex(rows: ExistingDedupRow[]) {
+  const bySlug = new Map<string, ExistingDedupRow>();
+  const byUrl = new Map<string, ExistingDedupRow>();
+
+  const register = (row: ExistingDedupRow) => {
+    bySlug.set(row.slug.toLowerCase(), row);
+    const officialKey = normalizeDedupUrl(row.official_url);
+    if (officialKey) byUrl.set(officialKey, row);
+    const repoKey = normalizeDedupUrl(row.repo_url);
+    if (repoKey) byUrl.set(repoKey, row);
+  };
+
+  for (const row of rows) {
+    register(row);
+  }
+
+  return {
+    findMatch(agent: UpsertAgentInput): ExistingDedupRow | undefined {
+      const slugKey = agent.slug.toLowerCase();
+      if (bySlug.has(slugKey)) return bySlug.get(slugKey);
+      const repoKey = normalizeDedupUrl(agent.repo_url);
+      if (repoKey && byUrl.has(repoKey)) return byUrl.get(repoKey);
+      const webKey = normalizeDedupUrl(agent.official_url);
+      if (webKey && byUrl.has(webKey)) return byUrl.get(webKey);
+      return undefined;
+    },
+    register,
+  };
+}
+
+function agentDiffersFromRow(
+  existing: ExistingDedupRow,
+  incoming: UpsertAgentInput,
+): boolean {
+  return (
+    existing.name !== incoming.name.trim() ||
+    existing.tagline !== incoming.tagline.trim() ||
+    existing.description !== incoming.description.trim() ||
+    existing.category !== incoming.category ||
+    existing.pricing_model !== incoming.pricing_model ||
+    existing.official_url !== incoming.official_url.trim() ||
+    (existing.repo_url ?? null) !== (incoming.repo_url ?? null) ||
+    (existing.agent_category ?? null) !== incoming.agent_category ||
+    (existing.framework_or_stack ?? null) !==
+      (incoming.framework_or_stack ?? null) ||
+    Number(existing.stars_count ?? 0) !== Number(incoming.stars_count ?? 0)
+  );
 }
 
 function mapGuideRow(row: RawGuideRow): UsageGuide {
@@ -235,11 +342,25 @@ async function ensurePostgresSchema(connectionString: string): Promise<void> {
         created_at TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'approved' CHECK (
           status IN ('approved', 'pending', 'rejected')
-        )
+        ),
+        entry_type TEXT NOT NULL DEFAULT 'tool' CHECK (
+          entry_type IN ('tool', 'agent')
+        ),
+        repo_url TEXT,
+        agent_category TEXT,
+        framework_or_stack TEXT,
+        stars_count INTEGER NOT NULL DEFAULT 0
       );
 
       ALTER TABLE tools ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'approved';
+      ALTER TABLE tools ADD COLUMN IF NOT EXISTS entry_type TEXT NOT NULL DEFAULT 'tool';
+      ALTER TABLE tools ADD COLUMN IF NOT EXISTS repo_url TEXT;
+      ALTER TABLE tools ADD COLUMN IF NOT EXISTS agent_category TEXT;
+      ALTER TABLE tools ADD COLUMN IF NOT EXISTS framework_or_stack TEXT;
+      ALTER TABLE tools ADD COLUMN IF NOT EXISTS stars_count INTEGER NOT NULL DEFAULT 0;
       CREATE INDEX IF NOT EXISTS idx_tools_status ON tools(status);
+      CREATE INDEX IF NOT EXISTS idx_tools_entry_type ON tools(entry_type);
+      CREATE INDEX IF NOT EXISTS idx_tools_agent_category ON tools(agent_category);
 
       CREATE UNIQUE INDEX IF NOT EXISTS idx_tools_slug ON tools(slug);
       CREATE INDEX IF NOT EXISTS idx_tools_category ON tools(category);
@@ -402,6 +523,7 @@ async function createPostgresToolDatabase(
       search = '',
       category = '',
       pricing = '',
+      entryType = 'all',
       sort = 'popular',
       page = 1,
       limit = 12,
@@ -413,19 +535,29 @@ async function createPostgresToolDatabase(
       const whereClauses: string[] = ["t.status = 'approved'"];
       const bindings: Array<string | number> = [];
 
+      if (entryType === 'tool' || entryType === 'agent') {
+        const idx = bindings.length + 1;
+        whereClauses.push(`t.entry_type = $${idx}`);
+        bindings.push(entryType);
+      }
+
       const trimmedSearch = search.trim().slice(0, 100);
       if (trimmedSearch) {
         const likePattern = `%${escapeLikePattern(trimmedSearch)}%`;
         const idx = bindings.length + 1;
         whereClauses.push(
-          `(t.name ILIKE $${idx} ESCAPE '\\' OR t.tagline ILIKE $${idx} ESCAPE '\\' OR t.description ILIKE $${idx} ESCAPE '\\' OR t.category ILIKE $${idx} ESCAPE '\\')`,
+          `(t.name ILIKE $${idx} ESCAPE '\\' OR t.tagline ILIKE $${idx} ESCAPE '\\' OR t.description ILIKE $${idx} ESCAPE '\\' OR t.category ILIKE $${idx} ESCAPE '\\' OR COALESCE(t.agent_category, '') ILIKE $${idx} ESCAPE '\\' OR COALESCE(t.framework_or_stack, '') ILIKE $${idx} ESCAPE '\\')`,
         );
         bindings.push(likePattern);
       }
 
       if (category && category !== 'All') {
         const idx = bindings.length + 1;
-        whereClauses.push(`t.category = $${idx}`);
+        if (entryType === 'agent') {
+          whereClauses.push(`(t.agent_category = $${idx} OR t.category = $${idx})`);
+        } else {
+          whereClauses.push(`t.category = $${idx}`);
+        }
         bindings.push(category);
       }
 
@@ -440,39 +572,63 @@ async function createPostgresToolDatabase(
 
       const orderBySql =
         sort === 'newest'
-          ? 'ORDER BY t.created_at DESC, t.upvotes_count DESC'
-          : 'ORDER BY t.is_featured DESC, t.upvotes_count DESC, t.created_at DESC';
+          ? 'ORDER BY t.created_at DESC, t.upvotes_count DESC, t.stars_count DESC'
+          : entryType === 'agent'
+            ? 'ORDER BY t.is_featured DESC, t.upvotes_count DESC, t.stars_count DESC, t.created_at DESC'
+            : 'ORDER BY t.is_featured DESC, t.upvotes_count DESC, t.created_at DESC';
 
       const limitIdx = bindings.length + 1;
       const offsetIdx = bindings.length + 2;
 
-      const [totalRes, rowsRes, countRes, totalAllRes] = await Promise.all([
-        pool.query<{ total: string }>(
-          `SELECT COUNT(*)::text AS total FROM tools t ${whereSql}`,
-          bindings,
-        ),
-        pool.query<RawToolRow>(
-          `SELECT t.*, g.agents AS agents_json
-           FROM tools t
-           LEFT JOIN usage_guides g ON g.tool_id = t.id
-           ${whereSql}
-           ${orderBySql}
-           LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
-          [...bindings, safeLimit, offset],
-        ),
-        pool.query<{ category: string; count: string }>(
-          "SELECT category, COUNT(*)::text AS count FROM tools WHERE status = 'approved' GROUP BY category",
-        ),
-        pool.query<{ count: string }>(
-          "SELECT COUNT(*)::text AS count FROM tools WHERE status = 'approved'",
-        ),
-      ]);
+      const countCondition =
+        entryType === 'tool' || entryType === 'agent'
+          ? `status = 'approved' AND entry_type = '${entryType}'`
+          : "status = 'approved'";
+
+      const groupByCol =
+        entryType === 'agent'
+          ? "COALESCE(NULLIF(agent_category, ''), category)"
+          : 'category';
+
+      const [totalRes, rowsRes, countRes, totalAllRes, entryCountsRes] =
+        await Promise.all([
+          pool.query<{ total: string }>(
+            `SELECT COUNT(*)::text AS total FROM tools t ${whereSql}`,
+            bindings,
+          ),
+          pool.query<RawToolRow>(
+            `SELECT t.*, g.agents AS agents_json
+             FROM tools t
+             LEFT JOIN usage_guides g ON g.tool_id = t.id
+             ${whereSql}
+             ${orderBySql}
+             LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+            [...bindings, safeLimit, offset],
+          ),
+          pool.query<{ category: string; count: string }>(
+            `SELECT ${groupByCol} AS category, COUNT(*)::text AS count FROM tools WHERE ${countCondition} GROUP BY ${groupByCol}`,
+          ),
+          pool.query<{ count: string }>(
+            `SELECT COUNT(*)::text AS count FROM tools WHERE ${countCondition}`,
+          ),
+          pool.query<{ entry_type: string; count: string }>(
+            "SELECT entry_type, COUNT(*)::text AS count FROM tools WHERE status = 'approved' GROUP BY entry_type",
+          ),
+        ]);
 
       const categoryCounts: Record<string, number> = {
         All: Number(totalAllRes.rows[0]?.count ?? '0'),
       };
       for (const item of countRes.rows) {
         categoryCounts[item.category] = Number(item.count);
+      }
+
+      const entryCounts = { all: 0, tool: 0, agent: 0 };
+      for (const row of entryCountsRes.rows) {
+        const cnt = Number(row.count);
+        entryCounts.all += cnt;
+        if (row.entry_type === 'agent') entryCounts.agent += cnt;
+        else entryCounts.tool += cnt;
       }
 
       const total = Number(totalRes.rows[0]?.total ?? '0');
@@ -487,6 +643,7 @@ async function createPostgresToolDatabase(
           totalPages,
         },
         categoryCounts,
+        entryCounts,
       };
     },
 
@@ -625,8 +782,9 @@ async function createPostgresToolDatabase(
         await client.query(
           `INSERT INTO tools (
             id, slug, name, tagline, description, category, pricing_model,
-            official_url, logo_url, is_featured, upvotes_count, created_at, status
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+            official_url, logo_url, is_featured, upvotes_count, created_at, status,
+            entry_type, repo_url, agent_category, framework_or_stack, stars_count
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
           [
             toolId,
             uniqueSlug,
@@ -641,6 +799,11 @@ async function createPostgresToolDatabase(
             0,
             createdAt,
             initialStatus,
+            payload.entry_type === 'agent' ? 'agent' : 'tool',
+            payload.repo_url ?? null,
+            payload.agent_category ?? null,
+            payload.framework_or_stack ?? null,
+            Number(payload.stars_count ?? 0),
           ],
         );
 
@@ -676,13 +839,164 @@ async function createPostgresToolDatabase(
       return created;
     },
 
+    async upsertSyncedAgents(
+      agents: UpsertAgentInput[],
+    ): Promise<UpsertAgentsResult> {
+      let imported = 0;
+      let updated = 0;
+      let skipped = 0;
+
+      if (agents.length === 0) {
+        return { imported, updated, skipped };
+      }
+
+      const client = await pool.connect();
+      try {
+        const existingRes = await client.query<ExistingDedupRow>(
+          `SELECT id, slug, name, tagline, description, category, pricing_model,
+                  official_url, repo_url, entry_type, agent_category, framework_or_stack, stars_count
+           FROM tools`,
+        );
+        const index = buildDedupIndex(existingRes.rows);
+
+        await client.query('BEGIN');
+        for (const agent of agents) {
+          const match = index.findMatch(agent);
+          if (match) {
+            if (match.entry_type === 'tool') {
+              skipped += 1;
+              continue;
+            }
+            if (!agentDiffersFromRow(match, agent)) {
+              skipped += 1;
+              continue;
+            }
+            await client.query(
+              `UPDATE tools
+               SET name = $1,
+                   tagline = $2,
+                   description = $3,
+                   category = $4,
+                   pricing_model = $5,
+                   official_url = $6,
+                   repo_url = $7,
+                   agent_category = $8,
+                   framework_or_stack = $9,
+                   stars_count = $10,
+                   entry_type = 'agent'
+               WHERE id = $11`,
+              [
+                agent.name.trim(),
+                agent.tagline.trim(),
+                agent.description.trim(),
+                agent.category,
+                agent.pricing_model,
+                agent.official_url.trim(),
+                agent.repo_url ?? null,
+                agent.agent_category,
+                agent.framework_or_stack ?? null,
+                Number(agent.stars_count ?? 0),
+                match.id,
+              ],
+            );
+            await client.query(
+              `UPDATE usage_guides
+               SET overview = $1,
+                   steps = $2::jsonb,
+                   starter_prompts = $3::jsonb,
+                   best_practices = $4::jsonb,
+                   agents = $5::jsonb
+               WHERE tool_id = $6`,
+              [
+                agent.usage_guide.overview.trim(),
+                JSON.stringify(agent.usage_guide.steps),
+                JSON.stringify(agent.usage_guide.starter_prompts),
+                JSON.stringify(agent.usage_guide.best_practices),
+                JSON.stringify(agent.usage_guide.agents ?? []),
+                match.id,
+              ],
+            );
+            updated += 1;
+            continue;
+          }
+
+          const toolId = randomUUID();
+          const guideId = randomUUID();
+          const createdAt = new Date().toISOString();
+          await client.query(
+            `INSERT INTO tools (
+              id, slug, name, tagline, description, category, pricing_model,
+              official_url, logo_url, is_featured, upvotes_count, created_at, status,
+              entry_type, repo_url, agent_category, framework_or_stack, stars_count
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE, 0, $10, 'approved', 'agent', $11, $12, $13, $14)`,
+            [
+              toolId,
+              agent.slug,
+              agent.name.trim(),
+              agent.tagline.trim(),
+              agent.description.trim(),
+              agent.category,
+              agent.pricing_model,
+              agent.official_url.trim(),
+              agent.logo_url ?? null,
+              createdAt,
+              agent.repo_url ?? null,
+              agent.agent_category,
+              agent.framework_or_stack ?? null,
+              Number(agent.stars_count ?? 0),
+            ],
+          );
+          await client.query(
+            `INSERT INTO usage_guides (
+              id, tool_id, guide_slug, overview, steps, starter_prompts,
+              best_practices, agents, video_tutorial_url
+            ) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb, $9)`,
+            [
+              guideId,
+              toolId,
+              agent.slug,
+              agent.usage_guide.overview.trim(),
+              JSON.stringify(agent.usage_guide.steps),
+              JSON.stringify(agent.usage_guide.starter_prompts),
+              JSON.stringify(agent.usage_guide.best_practices),
+              JSON.stringify(agent.usage_guide.agents ?? []),
+              agent.usage_guide.video_tutorial_url ?? null,
+            ],
+          );
+          index.register({
+            id: toolId,
+            slug: agent.slug,
+            name: agent.name.trim(),
+            tagline: agent.tagline.trim(),
+            description: agent.description.trim(),
+            category: agent.category,
+            pricing_model: agent.pricing_model,
+            official_url: agent.official_url.trim(),
+            repo_url: agent.repo_url ?? null,
+            entry_type: 'agent',
+            agent_category: agent.agent_category,
+            framework_or_stack: agent.framework_or_stack ?? null,
+            stars_count: Number(agent.stars_count ?? 0),
+          });
+          imported += 1;
+        }
+        await client.query('COMMIT');
+        return { imported, updated, skipped };
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
     async updateTool(
       slug: string,
       payload: UpdateToolPayload,
     ): Promise<ToolWithGuide | null> {
       const fields: string[] = [];
-      const values: Array<string | boolean | null> = [];
-      const addField = (col: string, val: string | boolean | null) => {
+      const values: Array<string | number | boolean | null> = [];
+      const addField = (col: string, val: string | number | boolean | null) => {
         fields.push(`${col} = $${values.length + 1}`);
         values.push(val);
       };
@@ -700,6 +1014,16 @@ async function createPostgresToolDatabase(
       if (payload.is_featured !== undefined)
         addField('is_featured', Boolean(payload.is_featured));
       if (payload.status !== undefined) addField('status', payload.status);
+      if (payload.entry_type !== undefined)
+        addField('entry_type', payload.entry_type);
+      if (payload.repo_url !== undefined)
+        addField('repo_url', payload.repo_url ?? null);
+      if (payload.agent_category !== undefined)
+        addField('agent_category', payload.agent_category ?? null);
+      if (payload.framework_or_stack !== undefined)
+        addField('framework_or_stack', payload.framework_or_stack ?? null);
+      if (payload.stars_count !== undefined)
+        addField('stars_count', Number(payload.stars_count ?? 0));
 
       if (fields.length > 0) {
         values.push(slug);
@@ -806,7 +1130,14 @@ function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
       created_at TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'approved' CHECK (
         status IN ('approved', 'pending', 'rejected')
-      )
+      ),
+      entry_type TEXT NOT NULL DEFAULT 'tool' CHECK (
+        entry_type IN ('tool', 'agent')
+      ),
+      repo_url TEXT,
+      agent_category TEXT,
+      framework_or_stack TEXT,
+      stars_count INTEGER NOT NULL DEFAULT 0
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS idx_tools_slug ON tools(slug);
@@ -842,7 +1173,24 @@ function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
   if (!toolColumns.some((col) => col.name === 'status')) {
     db.exec("ALTER TABLE tools ADD COLUMN status TEXT NOT NULL DEFAULT 'approved';");
   }
+  if (!toolColumns.some((col) => col.name === 'entry_type')) {
+    db.exec("ALTER TABLE tools ADD COLUMN entry_type TEXT NOT NULL DEFAULT 'tool';");
+  }
+  if (!toolColumns.some((col) => col.name === 'repo_url')) {
+    db.exec('ALTER TABLE tools ADD COLUMN repo_url TEXT;');
+  }
+  if (!toolColumns.some((col) => col.name === 'agent_category')) {
+    db.exec('ALTER TABLE tools ADD COLUMN agent_category TEXT;');
+  }
+  if (!toolColumns.some((col) => col.name === 'framework_or_stack')) {
+    db.exec('ALTER TABLE tools ADD COLUMN framework_or_stack TEXT;');
+  }
+  if (!toolColumns.some((col) => col.name === 'stars_count')) {
+    db.exec('ALTER TABLE tools ADD COLUMN stars_count INTEGER NOT NULL DEFAULT 0;');
+  }
   db.exec('CREATE INDEX IF NOT EXISTS idx_tools_status ON tools(status);');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_tools_entry_type ON tools(entry_type);');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_tools_agent_category ON tools(agent_category);');
 
   const guideColumns = db
     .prepare('PRAGMA table_info(usage_guides)')
@@ -854,8 +1202,9 @@ function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
   const insertToolStmt = db.prepare(`
     INSERT INTO tools (
       id, slug, name, tagline, description, category, pricing_model,
-      official_url, logo_url, is_featured, upvotes_count, created_at, status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      official_url, logo_url, is_featured, upvotes_count, created_at, status,
+      entry_type, repo_url, agent_category, framework_or_stack, stars_count
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const insertGuideStmt = db.prepare(`
@@ -889,6 +1238,11 @@ function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
           seed.upvotes_count,
           seed.created_at,
           'approved',
+          'tool',
+          null,
+          null,
+          null,
+          0,
         );
         insertGuideStmt.run(
           guideId,
@@ -970,6 +1324,7 @@ function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
       search = '',
       category = '',
       pricing = '',
+      entryType = 'all',
       sort = 'popular',
       page = 1,
       limit = 12,
@@ -981,18 +1336,35 @@ function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
       const whereClauses: string[] = ["t.status = 'approved'"];
       const bindings: Array<string | number> = [];
 
+      if (entryType === 'tool' || entryType === 'agent') {
+        whereClauses.push('t.entry_type = ?');
+        bindings.push(entryType);
+      }
+
       const trimmedSearch = search.trim().slice(0, 100);
       if (trimmedSearch) {
         const likePattern = `%${escapeLikePattern(trimmedSearch)}%`;
         whereClauses.push(
-          "(t.name LIKE ? ESCAPE '\\' OR t.tagline LIKE ? ESCAPE '\\' OR t.description LIKE ? ESCAPE '\\' OR t.category LIKE ? ESCAPE '\\')",
+          "(t.name LIKE ? ESCAPE '\\' OR t.tagline LIKE ? ESCAPE '\\' OR t.description LIKE ? ESCAPE '\\' OR t.category LIKE ? ESCAPE '\\' OR COALESCE(t.agent_category, '') LIKE ? ESCAPE '\\' OR COALESCE(t.framework_or_stack, '') LIKE ? ESCAPE '\\')",
         );
-        bindings.push(likePattern, likePattern, likePattern, likePattern);
+        bindings.push(
+          likePattern,
+          likePattern,
+          likePattern,
+          likePattern,
+          likePattern,
+          likePattern,
+        );
       }
 
       if (category && category !== 'All') {
-        whereClauses.push('t.category = ?');
-        bindings.push(category);
+        if (entryType === 'agent') {
+          whereClauses.push('(t.agent_category = ? OR t.category = ?)');
+          bindings.push(category, category);
+        } else {
+          whereClauses.push('t.category = ?');
+          bindings.push(category);
+        }
       }
 
       if (pricing && pricing !== 'All') {
@@ -1005,8 +1377,10 @@ function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
 
       const orderBySql =
         sort === 'newest'
-          ? 'ORDER BY t.created_at DESC, t.upvotes_count DESC'
-          : 'ORDER BY t.is_featured DESC, t.upvotes_count DESC, t.created_at DESC';
+          ? 'ORDER BY t.created_at DESC, t.upvotes_count DESC, t.stars_count DESC'
+          : entryType === 'agent'
+            ? 'ORDER BY t.is_featured DESC, t.upvotes_count DESC, t.stars_count DESC, t.created_at DESC'
+            : 'ORDER BY t.is_featured DESC, t.upvotes_count DESC, t.created_at DESC';
 
       const totalRow = db
         .prepare(`SELECT COUNT(*) as total FROM tools t ${whereSql}`)
@@ -1018,15 +1392,39 @@ function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
         )
         .all(...bindings, safeLimit, offset) as unknown as RawToolRow[];
 
+      const countCondition =
+        entryType === 'tool' || entryType === 'agent'
+          ? `status = 'approved' AND entry_type = '${entryType}'`
+          : "status = 'approved'";
+
+      const groupByCol =
+        entryType === 'agent'
+          ? "COALESCE(NULLIF(agent_category, ''), category)"
+          : 'category';
+
       const countRows = db
         .prepare(
-          "SELECT category, COUNT(*) as count FROM tools WHERE status = 'approved' GROUP BY category",
+          `SELECT ${groupByCol} as category, COUNT(*) as count FROM tools WHERE ${countCondition} GROUP BY ${groupByCol}`,
         )
         .all() as unknown as Array<{ category: string; count: number }>;
 
       const totalAllRow = db
-        .prepare("SELECT COUNT(*) as count FROM tools WHERE status = 'approved'")
+        .prepare(`SELECT COUNT(*) as count FROM tools WHERE ${countCondition}`)
         .get() as { count: number };
+
+      const entryTypeRows = db
+        .prepare(
+          "SELECT entry_type, COUNT(*) as count FROM tools WHERE status = 'approved' GROUP BY entry_type",
+        )
+        .all() as unknown as Array<{ entry_type: string; count: number }>;
+
+      const entryCounts = { all: 0, tool: 0, agent: 0 };
+      for (const item of entryTypeRows) {
+        const cnt = Number(item.count);
+        entryCounts.all += cnt;
+        if (item.entry_type === 'agent') entryCounts.agent += cnt;
+        else entryCounts.tool += cnt;
+      }
 
       const categoryCounts: Record<string, number> = {
         All: totalAllRow.count,
@@ -1047,6 +1445,7 @@ function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
           totalPages,
         },
         categoryCounts,
+        entryCounts,
       };
     },
 
@@ -1200,6 +1599,11 @@ function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
           0,
           createdAt,
           initialStatus,
+          payload.entry_type === 'agent' ? 'agent' : 'tool',
+          payload.repo_url ?? null,
+          payload.agent_category ?? null,
+          payload.framework_or_stack ?? null,
+          Number(payload.stars_count ?? 0),
         );
 
         insertGuideStmt.run(
@@ -1227,6 +1631,137 @@ function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
       return created;
     },
 
+    async upsertSyncedAgents(
+      agents: UpsertAgentInput[],
+    ): Promise<UpsertAgentsResult> {
+      let imported = 0;
+      let updated = 0;
+      let skipped = 0;
+
+      if (agents.length === 0) {
+        return { imported, updated, skipped };
+      }
+
+      const existingRows = db
+        .prepare(
+          `SELECT id, slug, name, tagline, description, category, pricing_model,
+                  official_url, repo_url, entry_type, agent_category, framework_or_stack, stars_count
+           FROM tools`,
+        )
+        .all() as unknown as ExistingDedupRow[];
+
+      const index = buildDedupIndex(existingRows);
+
+      const updateToolStmt = db.prepare(`
+        UPDATE tools
+        SET name = ?, tagline = ?, description = ?, category = ?, pricing_model = ?,
+            official_url = ?, repo_url = ?, agent_category = ?, framework_or_stack = ?,
+            stars_count = ?, entry_type = 'agent'
+        WHERE id = ?
+      `);
+      const updateGuideStmt = db.prepare(`
+        UPDATE usage_guides
+        SET overview = ?, steps = ?, starter_prompts = ?, best_practices = ?, agents = ?
+        WHERE tool_id = ?
+      `);
+
+      db.exec('BEGIN');
+      try {
+        for (const agent of agents) {
+          const match = index.findMatch(agent);
+          if (match) {
+            if (match.entry_type === 'tool') {
+              skipped += 1;
+              continue;
+            }
+            if (!agentDiffersFromRow(match, agent)) {
+              skipped += 1;
+              continue;
+            }
+            updateToolStmt.run(
+              agent.name.trim(),
+              agent.tagline.trim(),
+              agent.description.trim(),
+              agent.category,
+              agent.pricing_model,
+              agent.official_url.trim(),
+              agent.repo_url ?? null,
+              agent.agent_category,
+              agent.framework_or_stack ?? null,
+              Number(agent.stars_count ?? 0),
+              match.id,
+            );
+            updateGuideStmt.run(
+              agent.usage_guide.overview.trim(),
+              JSON.stringify(agent.usage_guide.steps),
+              JSON.stringify(agent.usage_guide.starter_prompts),
+              JSON.stringify(agent.usage_guide.best_practices),
+              JSON.stringify(agent.usage_guide.agents ?? []),
+              match.id,
+            );
+            updated += 1;
+            continue;
+          }
+
+          const toolId = randomUUID();
+          const guideId = randomUUID();
+          const createdAt = new Date().toISOString();
+          insertToolStmt.run(
+            toolId,
+            agent.slug,
+            agent.name.trim(),
+            agent.tagline.trim(),
+            agent.description.trim(),
+            agent.category,
+            agent.pricing_model,
+            agent.official_url.trim(),
+            agent.logo_url ?? null,
+            0,
+            0,
+            createdAt,
+            'approved',
+            'agent',
+            agent.repo_url ?? null,
+            agent.agent_category,
+            agent.framework_or_stack ?? null,
+            Number(agent.stars_count ?? 0),
+          );
+          insertGuideStmt.run(
+            guideId,
+            toolId,
+            agent.slug,
+            agent.usage_guide.overview.trim(),
+            JSON.stringify(agent.usage_guide.steps),
+            JSON.stringify(agent.usage_guide.starter_prompts),
+            JSON.stringify(agent.usage_guide.best_practices),
+            JSON.stringify(agent.usage_guide.agents ?? []),
+            agent.usage_guide.video_tutorial_url ?? null,
+          );
+          index.register({
+            id: toolId,
+            slug: agent.slug,
+            name: agent.name.trim(),
+            tagline: agent.tagline.trim(),
+            description: agent.description.trim(),
+            category: agent.category,
+            pricing_model: agent.pricing_model,
+            official_url: agent.official_url.trim(),
+            repo_url: agent.repo_url ?? null,
+            entry_type: 'agent',
+            agent_category: agent.agent_category,
+            framework_or_stack: agent.framework_or_stack ?? null,
+            stars_count: Number(agent.stars_count ?? 0),
+          });
+          imported += 1;
+        }
+        db.exec('COMMIT');
+        return { imported, updated, skipped };
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+    },
+
     async updateTool(
       slug: string,
       payload: UpdateToolPayload,
@@ -1251,6 +1786,16 @@ function createSqliteToolDatabase(resolvedPath: string): ToolDatabase {
       if (payload.is_featured !== undefined)
         addField('is_featured', payload.is_featured ? 1 : 0);
       if (payload.status !== undefined) addField('status', payload.status);
+      if (payload.entry_type !== undefined)
+        addField('entry_type', payload.entry_type);
+      if (payload.repo_url !== undefined)
+        addField('repo_url', payload.repo_url ?? null);
+      if (payload.agent_category !== undefined)
+        addField('agent_category', payload.agent_category ?? null);
+      if (payload.framework_or_stack !== undefined)
+        addField('framework_or_stack', payload.framework_or_stack ?? null);
+      if (payload.stars_count !== undefined)
+        addField('stars_count', Number(payload.stars_count ?? 0));
 
       if (fields.length > 0) {
         values.push(slug);

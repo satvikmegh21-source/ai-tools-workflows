@@ -1,19 +1,28 @@
 import type { ReactNode } from 'react';
 import {
   AudioLines,
+  Bot,
   Code2,
   Compass,
+  Cpu,
   Film,
   Flame,
+  Globe,
   Image,
+  Layers,
   LayoutGrid,
   MessageSquare,
   Sparkles,
+  UserCheck,
+  Workflow,
   Zap,
 } from 'lucide-react';
 import {
+  AGENT_CATEGORIES,
   PRICING_MODELS,
   TOOL_CATEGORIES,
+  type AgentCategory,
+  type EntryType,
   type SortOption,
   type ToolCategory,
 } from '@shared/types';
@@ -27,6 +36,8 @@ import {
 } from '@/components/watermelon/MorphingDiscoveryBar';
 
 interface FilterBarProps {
+  selectedType: 'all' | EntryType;
+  onTypeChange: (entryType: 'all' | EntryType) => void;
   selectedCategory: string;
   onCategoryChange: (category: string) => void;
   selectedPricing: string;
@@ -37,9 +48,14 @@ interface FilterBarProps {
   onSearchChange: (value: string) => void;
   totalResults: number;
   categoryCounts: Record<string, number>;
+  entryCounts?: {
+    all: number;
+    tool: number;
+    agent: number;
+  };
 }
 
-const CATEGORY_ICONS: Record<'All' | ToolCategory, ReactNode> = {
+const TOOL_CATEGORY_ICONS: Record<'All' | ToolCategory, ReactNode> = {
   All: <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />,
   'LLMs & Chat': <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />,
   'Image Generation': <Image className="h-3.5 w-3.5" aria-hidden="true" />,
@@ -50,7 +66,19 @@ const CATEGORY_ICONS: Record<'All' | ToolCategory, ReactNode> = {
   Productivity: <Zap className="h-3.5 w-3.5" aria-hidden="true" />,
 };
 
+const AGENT_CATEGORY_ICONS: Record<'All' | AgentCategory, ReactNode> = {
+  All: <Bot className="h-3.5 w-3.5" aria-hidden="true" />,
+  Coding: <Code2 className="h-3.5 w-3.5" aria-hidden="true" />,
+  'Browser & Computer Use': <Globe className="h-3.5 w-3.5" aria-hidden="true" />,
+  'Multi-Agent Orchestration': <Cpu className="h-3.5 w-3.5" aria-hidden="true" />,
+  'Research & Search': <Compass className="h-3.5 w-3.5" aria-hidden="true" />,
+  'Personal Assistant': <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />,
+  'Workflow Automation': <Workflow className="h-3.5 w-3.5" aria-hidden="true" />,
+};
+
 export function FilterBar({
+  selectedType,
+  onTypeChange,
   selectedCategory,
   onCategoryChange,
   selectedPricing,
@@ -61,18 +89,53 @@ export function FilterBar({
   onSearchChange,
   totalResults,
   categoryCounts,
+  entryCounts,
 }: FilterBarProps) {
-  const categories: DiscoveryCategory[] = (
-    ['All', ...TOOL_CATEGORIES] as Array<'All' | ToolCategory>
-  ).map((category) => ({
-    id: category,
-    label: category,
-    icon: CATEGORY_ICONS[category],
-    badge:
-      typeof categoryCounts[category] === 'number'
-        ? categoryCounts[category]
-        : undefined,
-  }));
+  const typeTabs: ContinuousTabItem[] = [
+    {
+      id: 'all',
+      label: 'All Index',
+      icon: <Layers className="h-3.5 w-3.5" aria-hidden="true" />,
+      badge: entryCounts?.all,
+    },
+    {
+      id: 'tool',
+      label: 'AI Tools',
+      icon: <Zap className="h-3.5 w-3.5" aria-hidden="true" />,
+      badge: entryCounts?.tool,
+    },
+    {
+      id: 'agent',
+      label: 'AI Agents',
+      icon: <Bot className="h-3.5 w-3.5" aria-hidden="true" />,
+      badge: entryCounts?.agent,
+    },
+  ];
+
+  const categories: DiscoveryCategory[] =
+    selectedType === 'agent'
+      ? (['All', ...AGENT_CATEGORIES] as Array<'All' | AgentCategory>).map(
+          (category) => ({
+            id: category,
+            label: category,
+            icon: AGENT_CATEGORY_ICONS[category],
+            badge:
+              typeof categoryCounts[category] === 'number'
+                ? categoryCounts[category]
+                : undefined,
+          }),
+        )
+      : (['All', ...TOOL_CATEGORIES] as Array<'All' | ToolCategory>).map(
+          (category) => ({
+            id: category,
+            label: category,
+            icon: TOOL_CATEGORY_ICONS[category],
+            badge:
+              typeof categoryCounts[category] === 'number'
+                ? categoryCounts[category]
+                : undefined,
+          }),
+        );
 
   const pricingTabs: ContinuousTabItem[] = ['All', ...PRICING_MODELS].map(
     (pricing) => ({
@@ -94,13 +157,40 @@ export function FilterBar({
     },
   ];
 
+  const itemNoun =
+    selectedType === 'agent'
+      ? totalResults === 1
+        ? 'agent'
+        : 'agents'
+      : totalResults === 1
+        ? 'tool'
+        : 'tools';
+
   return (
     <section
       id="directory"
-      aria-label="Filter AI tools"
+      aria-label="Filter AI tools and agents"
       className="border-y border-[var(--border-subtle)] bg-[var(--surface-subtle)]/70"
     >
       <div className="mx-auto max-w-7xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
+        {/* Entry Type Switcher: All / AI Tools / AI Agents */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <ContinuousTabs
+            tabs={typeTabs}
+            activeId={selectedType}
+            onChange={(id) => onTypeChange(id as 'all' | EntryType)}
+            layoutId="entry-type-tabs"
+            tone="dark"
+            ariaLabel="Browse AI tools or AI agents"
+          />
+
+          <p className="text-xs text-[var(--ink-muted)]">
+            {selectedType === 'agent'
+              ? 'Open-source & hosted autonomous AI agents synced with GitHub'
+              : 'Curated AI platforms & autonomous agents with how-to playbooks'}
+          </p>
+        </div>
+
         {/* Watermelon MorphingDiscoveryBar */}
         <MorphingDiscoveryBar
           categories={categories}
@@ -135,7 +225,7 @@ export function FilterBar({
               <span className="font-semibold text-[var(--ink-primary)] tabular-nums">
                 {totalResults}
               </span>{' '}
-              {totalResults === 1 ? 'tool' : 'tools'}
+              {itemNoun}
             </p>
 
             <ContinuousTabs
