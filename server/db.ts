@@ -47,13 +47,50 @@ function resolveOrderBySql(
   return table[sort] ?? table.popular;
 }
 
+export type DatabaseErrorCode =
+  | 'MISSING_DATABASE_URL'
+  | 'INVALID_DATABASE_URL'
+  | 'DB_CONNECTION_FAILED'
+  | 'SCHEMA_INIT_FAILED'
+  | 'DB_QUERY_FAILED';
+
+export function redactConnectionSecrets(message: string): string {
+  return message.replace(
+    /\b(postgres(?:ql)?:\/\/)([^:@\s]+):([^@\s]+)@/gi,
+    '$1***:***@',
+  );
+}
+
 export class DatabaseConfigError extends Error {
-  readonly code = 'MISSING_DATABASE_URL';
+  readonly code: 'MISSING_DATABASE_URL' | 'INVALID_DATABASE_URL';
   readonly status = 503;
 
-  constructor(message: string) {
+  constructor(
+    message: string,
+    code: 'MISSING_DATABASE_URL' | 'INVALID_DATABASE_URL' = 'MISSING_DATABASE_URL',
+  ) {
     super(message);
     this.name = 'DatabaseConfigError';
+    this.code = code;
+  }
+}
+
+export class DatabaseOperationError extends Error {
+  readonly code: DatabaseErrorCode;
+  readonly status: number;
+  readonly causeCode?: string;
+
+  constructor(
+    message: string,
+    code: DatabaseErrorCode,
+    status = 500,
+    causeCode?: string,
+  ) {
+    super(message);
+    this.name = 'DatabaseOperationError';
+    this.code = code;
+    this.status = status;
+    this.causeCode = causeCode;
   }
 }
 
@@ -61,6 +98,30 @@ function cleanEnvConnectionUrl(raw?: string): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
   return trimmed || undefined;
+}
+
+function validatePostgresConnectionUrl(
+  rawUrl: string,
+): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') ||
+      !parsed.hostname
+    ) {
+      throw new DatabaseConfigError(
+        'Database configuration invalid: DATABASE_URL must use postgresql:// with a valid host.',
+        'INVALID_DATABASE_URL',
+      );
+    }
+    return rawUrl;
+  } catch (err) {
+    if (err instanceof DatabaseConfigError) throw err;
+    throw new DatabaseConfigError(
+      'Database configuration invalid: verify DATABASE_URL syntax.',
+      'INVALID_DATABASE_URL',
+    );
+  }
 }
 
 export interface DatabaseConnectionInfo {
@@ -491,6 +552,55 @@ const POSTGRES_SCHEMA_SQL = `
   );
 `;
 
+function extractPgErrorCode(err: unknown): string | undefined {
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    typeof (err as { code?: unknown }).code === 'string'
+  ) {
+    return (err as { code: string }).code;
+  }
+  return undefined;
+}
+
+export function isDatabaseConnectionFailure(err: unknown): boolean {
+  if (isTlsConnectionError(err)) return true;
+  const code = (extractPgErrorCode(err) || '').toUpperCase();
+  const message =
+    err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+
+  const connectionCodes = new Set([
+    'DB_CONNECTION_FAILED',
+    'ECONNREFUSED',
+    'ENOTFOUND',
+    'ETIMEDOUT',
+    'ECONNRESET',
+    'EAI_AGAIN',
+    'EPIPE',
+    '57P01',
+    '53300',
+    '53400',
+    '08000',
+    '08001',
+    '08003',
+    '08004',
+    '08006',
+    '28P01',
+    '28000',
+    '3D000',
+  ]);
+
+  if (connectionCodes.has(code)) return true;
+  return (
+    message.includes('connection terminated') ||
+    message.includes('timeout exceeded') ||
+    message.includes('connect econnrefused') ||
+    message.includes('getaddrinfo') ||
+    message.includes('password authentication failed')
+  );
+}
+
 async function ensurePostgresSchema(
   pool: Pool,
   migrationConnectionString?: string,
@@ -499,13 +609,21 @@ async function ensurePostgresSchema(
     const migrationPool = new Pool(
       buildPgPoolConfig(migrationConnectionString, 1),
     );
+    migrationPool.on('error', (poolErr) => {
+      console.warn(
+        '[db] Migration pool error:',
+        redactConnectionSecrets(poolErr.message),
+      );
+    });
     try {
       await migrationPool.query(POSTGRES_SCHEMA_SQL);
       return;
     } catch (err) {
       console.warn(
         '[db] Migration connection failed, falling back to primary pool:',
-        err instanceof Error ? err.message : 'unknown error',
+        err instanceof Error
+          ? redactConnectionSecrets(err.message)
+          : 'unknown error',
       );
     } finally {
       await migrationPool.end().catch(() => {});
@@ -586,24 +704,81 @@ async function initializePostgresPool(
   const pool = new Pool(
     buildPgPoolConfig(connectionString, poolMax, forceRelaxedSsl),
   );
-  try {
-    await ensurePostgresSchema(
-      pool,
-      forceRelaxedSsl && migrationConnectionString
-        ? stripSslParamsFromUrl(migrationConnectionString)
-        : migrationConnectionString,
+  pool.on('error', (poolErr) => {
+    console.error(
+      '[db] Unexpected idle Postgres client error:',
+      redactConnectionSecrets(poolErr.message),
     );
+  });
+
+  try {
+    try {
+      await ensurePostgresSchema(
+        pool,
+        forceRelaxedSsl && migrationConnectionString
+          ? stripSslParamsFromUrl(migrationConnectionString)
+          : migrationConnectionString,
+      );
+    } catch (schemaErr) {
+      if (isTlsConnectionError(schemaErr)) {
+        throw schemaErr;
+      }
+      const causeCode = extractPgErrorCode(schemaErr);
+      if (isDatabaseConnectionFailure(schemaErr)) {
+        throw new DatabaseOperationError(
+          'Database connection failed during startup.',
+          'DB_CONNECTION_FAILED',
+          503,
+          causeCode,
+        );
+      }
+      throw new DatabaseOperationError(
+        'Database schema initialization failed.',
+        'SCHEMA_INIT_FAILED',
+        500,
+        causeCode,
+      );
+    }
 
     const initClient = await pool.connect();
     try {
       await seedPostgresIfEmpty(initClient);
+    } catch (seedErr) {
+      const causeCode = extractPgErrorCode(seedErr);
+      throw new DatabaseOperationError(
+        'Database seeding failed during schema initialization.',
+        isDatabaseConnectionFailure(seedErr)
+          ? 'DB_CONNECTION_FAILED'
+          : 'SCHEMA_INIT_FAILED',
+        isDatabaseConnectionFailure(seedErr) ? 503 : 500,
+        causeCode,
+      );
     } finally {
       initClient.release();
     }
     return pool;
   } catch (err) {
     await pool.end().catch(() => {});
-    throw err;
+    if (
+      err instanceof DatabaseOperationError ||
+      err instanceof DatabaseConfigError
+    ) {
+      throw err;
+    }
+    if (isTlsConnectionError(err)) {
+      throw err;
+    }
+    const causeCode = extractPgErrorCode(err);
+    throw new DatabaseOperationError(
+      isDatabaseConnectionFailure(err)
+        ? 'Database connection failed.'
+        : 'Database initialization failed.',
+      isDatabaseConnectionFailure(err)
+        ? 'DB_CONNECTION_FAILED'
+        : 'SCHEMA_INIT_FAILED',
+      isDatabaseConnectionFailure(err) ? 503 : 500,
+      causeCode,
+    );
   }
 }
 
@@ -629,12 +804,22 @@ async function createPostgresToolDatabase(
     console.warn(
       '[db] Initial Postgres TLS handshake failed; retrying with relaxed SSL verification.',
     );
-    pool = await initializePostgresPool(
-      connectionString,
-      poolMax,
-      migrationConnectionString,
-      true,
-    );
+    try {
+      pool = await initializePostgresPool(
+        connectionString,
+        poolMax,
+        migrationConnectionString,
+        true,
+      );
+    } catch (retryErr) {
+      if (retryErr instanceof DatabaseOperationError) throw retryErr;
+      throw new DatabaseOperationError(
+        'Database connection failed after TLS retry.',
+        'DB_CONNECTION_FAILED',
+        503,
+        extractPgErrorCode(retryErr),
+      );
+    }
   }
 
   const api: ToolDatabase = {
@@ -2021,13 +2206,25 @@ export async function createToolDatabase(
     return createSqliteToolDatabase(connectionOrPath);
   }
 
-  const databaseUrl = cleanEnvConnectionUrl(process.env.DATABASE_URL);
-  if (!databaseUrl) {
+  const rawDatabaseUrl =
+    cleanEnvConnectionUrl(process.env.DATABASE_URL) ||
+    cleanEnvConnectionUrl(process.env.POSTGRES_PRISMA_URL) ||
+    cleanEnvConnectionUrl(process.env.POSTGRES_URL);
+
+  if (!rawDatabaseUrl) {
     throw new DatabaseConfigError(
-      'DATABASE_URL is not configured. Add your Neon connection string in .env or Vercel Environment Variables.',
+      'DATABASE_URL is not configured. Add your Neon pooled connection string in .env or Vercel Environment Variables.',
+      'MISSING_DATABASE_URL',
     );
   }
 
-  const unpooledUrl = cleanEnvConnectionUrl(process.env.DATABASE_URL_UNPOOLED);
+  const databaseUrl = validatePostgresConnectionUrl(rawDatabaseUrl);
+  const rawUnpooledUrl =
+    cleanEnvConnectionUrl(process.env.DATABASE_URL_UNPOOLED) ||
+    cleanEnvConnectionUrl(process.env.POSTGRES_URL_NON_POOLING);
+  const unpooledUrl = rawUnpooledUrl
+    ? validatePostgresConnectionUrl(rawUnpooledUrl)
+    : undefined;
+
   return createPostgresToolDatabase(databaseUrl, unpooledUrl);
 }

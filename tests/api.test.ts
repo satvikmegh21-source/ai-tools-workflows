@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -673,7 +674,10 @@ Multi-agent
     assert.equal(healthRes.status, 200);
     const healthBody = await healthRes.json();
     assert.equal(healthBody.ok, true);
+    assert.equal(healthBody.dbConnected, true);
     assert.equal(healthBody.db, true);
+    assert.equal(healthBody.code, 'OK');
+    assert.equal(typeof healthBody.timestamp, 'string');
 
     // Verify vercel.json & Vercel handler export
     const vercelConfigPath = path.resolve(process.cwd(), 'vercel.json');
@@ -749,8 +753,10 @@ Multi-agent
         /application\/json/i,
       );
       const failBody = await failRes.json();
-      assert.equal(failBody.error, 'Internal server error');
-      assert.equal(failBody.code, '42703');
+      assert.equal(failBody.ok, false);
+      assert.equal(failBody.error, 'Database query failed while loading data.');
+      assert.equal(failBody.code, 'DB_QUERY_FAILED');
+      assert.equal(failBody.pgCode, '42703');
       assert.ok(failBody.detail);
       assert.ok(!failBody.detail.includes('topsecret'));
 
@@ -805,8 +811,13 @@ Multi-agent
         );
         assert.equal(prodFailRes.status, 500);
         const prodFailBody = await prodFailRes.json();
-        assert.equal(prodFailBody.error, 'Internal server error');
-        assert.equal(prodFailBody.code, '42703');
+        assert.equal(prodFailBody.ok, false);
+        assert.equal(
+          prodFailBody.error,
+          'Database query failed while loading data.',
+        );
+        assert.equal(prodFailBody.code, 'DB_QUERY_FAILED');
+        assert.equal(prodFailBody.pgCode, '42703');
         assert.equal(prodFailBody.detail, undefined);
       } finally {
         if (prevNodeEnv === undefined) {
@@ -817,6 +828,105 @@ Multi-agent
       }
     } finally {
       await new Promise<void>((resolve) => failServer.close(() => resolve()));
+    }
+
+    // Verify /api/health & /api/tools return structured DB_CONNECTION_FAILED JSON when DB ping fails
+    const connErrDb = {
+      ...toolDb,
+      async ping() {
+        const err = new Error(
+          'connect ECONNREFUSED postgres://admin:secretpw@ep-example-pooler.neon.tech/neondb',
+        ) as Error & { code?: string };
+        err.code = 'ECONNREFUSED';
+        throw err;
+      },
+    } as unknown as ToolDatabase;
+
+    const connErrServer = await new Promise<
+      ReturnType<ReturnType<typeof createApp>['listen']>
+    >((resolve) => {
+      const s = createApp(connErrDb).listen(0, '127.0.0.1', () => resolve(s));
+    });
+
+    try {
+      const connAddr = connErrServer.address() as AddressInfo;
+      const badHealthRes = await fetch(
+        `http://127.0.0.1:${connAddr.port}/api/health`,
+      );
+      assert.equal(badHealthRes.status, 503);
+      const badHealthBody = await badHealthRes.json();
+      assert.equal(badHealthBody.ok, false);
+      assert.equal(badHealthBody.dbConnected, false);
+      assert.equal(badHealthBody.code, 'DB_CONNECTION_FAILED');
+      assert.equal(typeof badHealthBody.error, 'string');
+      assert.equal(typeof badHealthBody.timestamp, 'string');
+      assert.ok(!JSON.stringify(badHealthBody).includes('secretpw'));
+    } finally {
+      await new Promise<void>((resolve) => connErrServer.close(() => resolve()));
+    }
+  });
+
+  it('returns structured 503 MISSING_DATABASE_URL JSON across serverless /api/tools and /api/health when DATABASE_URL is absent', async () => {
+    const g = globalThis as typeof globalThis & { __koshaiAppPromise?: unknown };
+    const savedAppPromise = g.__koshaiAppPromise;
+    const savedEnvVars = {
+      NODE_ENV: process.env.NODE_ENV,
+      DATABASE_URL: process.env.DATABASE_URL,
+      POSTGRES_PRISMA_URL: process.env.POSTGRES_PRISMA_URL,
+      POSTGRES_URL: process.env.POSTGRES_URL,
+      DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED,
+      POSTGRES_URL_NON_POOLING: process.env.POSTGRES_URL_NON_POOLING,
+    };
+
+    g.__koshaiAppPromise = undefined;
+    process.env.NODE_ENV = 'test';
+    delete process.env.DATABASE_URL;
+    delete process.env.POSTGRES_PRISMA_URL;
+    delete process.env.POSTGRES_URL;
+    delete process.env.DATABASE_URL_UNPOOLED;
+    delete process.env.POSTGRES_URL_NON_POOLING;
+
+    const serverlessHttp = http.createServer((req, res) => {
+      void vercelHandler(req, res);
+    });
+    await new Promise<void>((resolve) =>
+      serverlessHttp.listen(0, '127.0.0.1', () => resolve()),
+    );
+
+    try {
+      const addr = serverlessHttp.address() as AddressInfo;
+      const toolsRes = await fetch(
+        `http://127.0.0.1:${addr.port}/api/tools?sort=popular&page=1&limit=12`,
+      );
+      assert.equal(toolsRes.status, 503);
+      assert.match(
+        toolsRes.headers.get('content-type') ?? '',
+        /application\/json/i,
+      );
+      const toolsErrBody = await toolsRes.json();
+      assert.equal(toolsErrBody.ok, false);
+      assert.equal(toolsErrBody.code, 'MISSING_DATABASE_URL');
+      assert.match(toolsErrBody.error, /DATABASE_URL/i);
+
+      const healthRes = await fetch(`http://127.0.0.1:${addr.port}/api/health`);
+      assert.equal(healthRes.status, 503);
+      const healthErrBody = await healthRes.json();
+      assert.equal(healthErrBody.ok, false);
+      assert.equal(healthErrBody.dbConnected, false);
+      assert.equal(healthErrBody.code, 'MISSING_DATABASE_URL');
+      assert.equal(typeof healthErrBody.timestamp, 'string');
+    } finally {
+      await new Promise<void>((resolve) =>
+        serverlessHttp.close(() => resolve()),
+      );
+      g.__koshaiAppPromise = savedAppPromise;
+      for (const [k, v] of Object.entries(savedEnvVars)) {
+        if (v === undefined) {
+          delete process.env[k];
+        } else {
+          process.env[k] = v;
+        }
+      }
     }
   });
 });

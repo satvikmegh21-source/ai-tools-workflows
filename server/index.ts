@@ -11,7 +11,12 @@ import express, {
 } from 'express';
 import { z } from 'zod';
 import { createAuthRouter } from './auth';
-import { createToolDatabase, type ToolDatabase } from './db';
+import {
+  createToolDatabase,
+  isDatabaseConnectionFailure,
+  redactConnectionSecrets,
+  type ToolDatabase,
+} from './db';
 import {
   asyncHandler,
   createRateLimiter,
@@ -28,6 +33,7 @@ import {
 } from './ssr';
 
 function loadLocalEnv(): void {
+  if (process.env.NODE_ENV === 'test') return;
   const envPath = path.resolve(process.cwd(), '.env');
   if (!fs.existsSync(envPath)) return;
   try {
@@ -39,19 +45,20 @@ function loadLocalEnv(): void {
   }
 }
 
-function redactConnectionSecrets(message: string): string {
-  return message.replace(
-    /\b(postgres(?:ql)?:\/\/)([^:@\s]+):([^@\s]+)@/gi,
-    '$1***:***@',
-  );
-}
+const PG_SQLSTATE_REGEX = /^[0-9A-Z]{5}$/;
 
 function buildSafeApiErrorBody(
   err: unknown,
   fallbackMessage: string,
 ): {
   statusCode: number;
-  payload: { error: string; code?: string; detail?: string };
+  payload: {
+    ok: false;
+    error: string;
+    code: string;
+    pgCode?: string;
+    detail?: string;
+  };
 } {
   const errCode =
     typeof err === 'object' &&
@@ -61,38 +68,120 @@ function buildSafeApiErrorBody(
       ? (err as { code: string }).code
       : undefined;
 
+  const causeCode =
+    typeof err === 'object' &&
+    err !== null &&
+    'causeCode' in err &&
+    typeof (err as { causeCode?: unknown }).causeCode === 'string'
+      ? (err as { causeCode: string }).causeCode
+      : undefined;
+
   const rawMessage = err instanceof Error ? err.message : '';
   const redactedDetail = rawMessage
     ? redactConnectionSecrets(rawMessage)
     : undefined;
 
-  const isDbUnavailable =
-    errCode === 'MISSING_DATABASE_URL' ||
-    errCode === 'ECONNREFUSED' ||
-    errCode === 'ENOTFOUND' ||
-    errCode === 'ETIMEDOUT' ||
-    errCode === 'ECONNRESET' ||
-    errCode === '57P01' ||
-    errCode === '53300';
+  if (errCode === 'MISSING_DATABASE_URL') {
+    return {
+      statusCode: 503,
+      payload: {
+        ok: false,
+        error:
+          'Database configuration missing: DATABASE_URL is not configured.',
+        code: 'MISSING_DATABASE_URL',
+        ...(process.env.NODE_ENV !== 'production' && redactedDetail
+          ? { detail: redactedDetail }
+          : {}),
+      },
+    };
+  }
 
-  const statusCode = isDbUnavailable
-    ? 503
-    : typeof err === 'object' &&
-        err !== null &&
-        'status' in err &&
-        typeof (err as { status?: unknown }).status === 'number' &&
-        (err as { status: number }).status >= 400 &&
-        (err as { status: number }).status < 600
+  if (errCode === 'INVALID_DATABASE_URL') {
+    return {
+      statusCode: 503,
+      payload: {
+        ok: false,
+        error:
+          'Database configuration invalid: verify DATABASE_URL format.',
+        code: 'INVALID_DATABASE_URL',
+        ...(process.env.NODE_ENV !== 'production' && redactedDetail
+          ? { detail: redactedDetail }
+          : {}),
+      },
+    };
+  }
+
+  if (errCode === 'SCHEMA_INIT_FAILED') {
+    return {
+      statusCode: 500,
+      payload: {
+        ok: false,
+        error: 'Database schema initialization failed.',
+        code: 'SCHEMA_INIT_FAILED',
+        ...(causeCode ? { pgCode: causeCode } : {}),
+        ...(process.env.NODE_ENV !== 'production' && redactedDetail
+          ? { detail: redactedDetail }
+          : {}),
+      },
+    };
+  }
+
+  if (isDatabaseConnectionFailure(err)) {
+    const pgCode =
+      causeCode ||
+      (errCode && errCode !== 'DB_CONNECTION_FAILED' ? errCode : undefined);
+    return {
+      statusCode: 503,
+      payload: {
+        ok: false,
+        error:
+          'Database connection failed. Please verify DATABASE_URL and database status.',
+        code: 'DB_CONNECTION_FAILED',
+        ...(pgCode ? { pgCode } : {}),
+        ...(process.env.NODE_ENV !== 'production' && redactedDetail
+          ? { detail: redactedDetail }
+          : {}),
+      },
+    };
+  }
+
+  const isPgSqlError =
+    errCode === 'DB_QUERY_FAILED' ||
+    (errCode !== undefined && PG_SQLSTATE_REGEX.test(errCode));
+
+  if (isPgSqlError) {
+    return {
+      statusCode: 500,
+      payload: {
+        ok: false,
+        error: 'Database query failed while loading data.',
+        code: 'DB_QUERY_FAILED',
+        ...(errCode && errCode !== 'DB_QUERY_FAILED'
+          ? { pgCode: errCode }
+          : {}),
+        ...(process.env.NODE_ENV !== 'production' && redactedDetail
+          ? { detail: redactedDetail }
+          : {}),
+      },
+    };
+  }
+
+  const statusCode =
+    typeof err === 'object' &&
+    err !== null &&
+    'status' in err &&
+    typeof (err as { status?: unknown }).status === 'number' &&
+    (err as { status: number }).status >= 400 &&
+    (err as { status: number }).status < 600
       ? (err as { status: number }).status
       : 500;
 
   return {
     statusCode,
     payload: {
-      error: isDbUnavailable
-        ? 'Database service unavailable. Please check DATABASE_URL and database status.'
-        : fallbackMessage,
-      ...(errCode ? { code: errCode } : {}),
+      ok: false,
+      error: fallbackMessage,
+      code: errCode || 'INTERNAL_SERVER_ERROR',
       ...(process.env.NODE_ENV !== 'production' && redactedDetail
         ? { detail: redactedDetail }
         : {}),
@@ -145,23 +234,49 @@ export function createApp(toolDb: ToolDatabase) {
   });
 
   app.get('/api/health', async (_req, res) => {
+    const timestamp = new Date().toISOString();
     try {
       const db = await toolDb.ping();
-      res.status(db.ok ? 200 : 503).json({
-        ok: db.ok,
-        db: db.ok,
-        status: db.ok ? 'ok' : 'degraded',
-        timestamp: new Date().toISOString(),
+      if (!db.ok) {
+        res.status(503).json({
+          ok: false,
+          dbConnected: false,
+          db: false,
+          code: 'DB_CONNECTION_FAILED',
+          status: 'degraded',
+          error: 'Database health check returned not ready.',
+          timestamp,
+          details: db,
+        });
+        return;
+      }
+      res.status(200).json({
+        ok: true,
+        dbConnected: true,
+        db: true,
+        code: 'OK',
+        status: 'ok',
+        timestamp,
         details: db,
       });
     } catch (err) {
-      console.error('Database health ping failed:', err);
-      res.status(503).json({
+      const { statusCode, payload } = buildSafeApiErrorBody(
+        err,
+        'Database health check failed.',
+      );
+      console.error(
+        'Database health ping failed:',
+        payload.code,
+        err instanceof Error ? redactConnectionSecrets(err.message) : '',
+      );
+      res.status(statusCode >= 500 ? statusCode : 503).json({
         ok: false,
+        dbConnected: false,
         db: false,
+        code: payload.code,
         status: 'error',
-        timestamp: new Date().toISOString(),
-        error: 'Database health check failed',
+        error: payload.error,
+        timestamp,
       });
     }
   });
@@ -211,10 +326,12 @@ export function createApp(toolDb: ToolDatabase) {
   );
 
   app.use('/api', (req, res) => {
-    res
-      .status(404)
-      .type('application/json; charset=utf-8')
-      .json({ error: 'API route not found', path: req.originalUrl });
+    res.status(404).type('application/json; charset=utf-8').json({
+      ok: false,
+      error: 'API route not found',
+      code: 'API_ROUTE_NOT_FOUND',
+      path: req.originalUrl,
+    });
   });
 
   app.get('/robots.txt', (req, res) => {
@@ -267,10 +384,11 @@ export function createApp(toolDb: ToolDatabase) {
         'status' in err &&
         (err as { status?: number }).status === 400
       ) {
-        res
-          .status(400)
-          .type('application/json; charset=utf-8')
-          .json({ error: 'Invalid JSON request body.' });
+        res.status(400).type('application/json; charset=utf-8').json({
+          ok: false,
+          error: 'Invalid JSON request body.',
+          code: 'INVALID_JSON',
+        });
         return;
       }
 
@@ -280,18 +398,20 @@ export function createApp(toolDb: ToolDatabase) {
         'status' in err &&
         (err as { status?: number }).status === 413
       ) {
-        res
-          .status(413)
-          .type('application/json; charset=utf-8')
-          .json({ error: 'Request payload too large.' });
+        res.status(413).type('application/json; charset=utf-8').json({
+          ok: false,
+          error: 'Request payload too large.',
+          code: 'PAYLOAD_TOO_LARGE',
+        });
         return;
       }
 
       if (err instanceof URIError && apiRequest) {
-        res
-          .status(400)
-          .type('application/json; charset=utf-8')
-          .json({ error: 'Malformed API request path.' });
+        res.status(400).type('application/json; charset=utf-8').json({
+          ok: false,
+          error: 'Malformed API request path.',
+          code: 'MALFORMED_API_PATH',
+        });
         return;
       }
 
@@ -392,15 +512,27 @@ export async function handleServerlessRequest(
       );
     });
   } catch (err) {
-    console.error('[serverless] Failed to handle API request:', err);
+    const safeLogMsg =
+      err instanceof Error ? redactConnectionSecrets(err.message) : String(err);
+    console.error('[serverless] Failed to handle API request:', safeLogMsg);
     if (!res.headersSent) {
       const { statusCode, payload } = buildSafeApiErrorBody(
         err,
         'Database or server initialization failed.',
       );
+      const isHealthPath =
+        (req.url || '').split('?')[0] === '/api/health';
+      const bodyPayload = isHealthPath
+        ? {
+            ...payload,
+            dbConnected: false,
+            db: false,
+            timestamp: new Date().toISOString(),
+          }
+        : payload;
       res.statusCode = statusCode;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.end(JSON.stringify(payload));
+      res.end(JSON.stringify(bodyPayload));
     }
   }
 }
