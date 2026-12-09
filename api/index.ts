@@ -1,40 +1,81 @@
+import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 type ServerlessHandler = (
   req: IncomingMessage,
   res: ServerResponse,
 ) => Promise<void>;
 
-const runtimeRequire = createRequire(import.meta.url);
+interface ServerBundleModule {
+  handleServerlessRequest?: ServerlessHandler;
+  default?: ServerlessHandler;
+}
+
+const runtimeRequire: NodeRequire =
+  typeof import.meta !== 'undefined' && typeof import.meta.url === 'string'
+    ? createRequire(import.meta.url)
+    : require;
 let cachedHandler: ServerlessHandler | null = null;
+
+function requireServerBundle(): ServerBundleModule {
+  try {
+    return runtimeRequire('../dist/server/api.cjs') as ServerBundleModule;
+  } catch (primaryErr) {
+    const isMissing =
+      primaryErr &&
+      typeof primaryErr === 'object' &&
+      'code' in primaryErr &&
+      (primaryErr as { code?: unknown }).code === 'MODULE_NOT_FOUND';
+    if (!isMissing) throw primaryErr;
+
+    const moduleDir =
+      typeof import.meta !== 'undefined' && typeof import.meta.url === 'string'
+        ? path.dirname(fileURLToPath(import.meta.url))
+        : process.cwd();
+    const candidates = [
+      path.resolve(process.cwd(), 'dist', 'server', 'api.cjs'),
+      path.resolve(moduleDir, 'dist', 'server', 'api.cjs'),
+      path.resolve(moduleDir, '..', 'dist', 'server', 'api.cjs'),
+    ];
+
+    for (const candidate of candidates) {
+      if (fs.existsSync(candidate)) {
+        return runtimeRequire(candidate) as ServerBundleModule;
+      }
+    }
+
+    const err = new Error(
+      `Compiled server bundle dist/server/api.cjs was not found (cwd: ${process.cwd()}). Ensure build command runs npm run build.`,
+    ) as Error & { code?: string };
+    err.code = 'SERVER_BUNDLE_MISSING';
+    throw err;
+  }
+}
 
 function loadServerlessHandler(): ServerlessHandler {
   if (cachedHandler) return cachedHandler;
 
-  let mod: {
-    handleServerlessRequest?: ServerlessHandler;
-    default?: ServerlessHandler;
-  };
+  let mod: ServerBundleModule;
   try {
-    mod = runtimeRequire('../dist/server/api.cjs') as {
-      handleServerlessRequest?: ServerlessHandler;
-      default?: ServerlessHandler;
-    };
+    mod = requireServerBundle();
   } catch (loadErr) {
-    const isMissing =
+    if (
       loadErr &&
       typeof loadErr === 'object' &&
       'code' in loadErr &&
-      (loadErr as { code?: unknown }).code === 'MODULE_NOT_FOUND';
+      (loadErr as { code?: unknown }).code === 'SERVER_BUNDLE_MISSING'
+    ) {
+      throw loadErr;
+    }
     const err = new Error(
-      isMissing
-        ? 'Compiled server bundle dist/server/api.cjs was not found. Ensure build command runs npm run build.'
-        : loadErr instanceof Error
-          ? loadErr.message
-          : 'Failed to load server bundle.',
+      loadErr instanceof Error
+        ? loadErr.message
+        : 'Failed to load server bundle.',
     ) as Error & { code?: string };
-    err.code = isMissing ? 'SERVER_BUNDLE_MISSING' : 'SERVER_BOOT_FAILED';
+    err.code = 'SERVER_BOOT_FAILED';
     throw err;
   }
 

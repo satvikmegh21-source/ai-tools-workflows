@@ -6,7 +6,11 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import vercelHandler from '../api/index';
 import vercelCatchAllHandler from '../api/[...route]';
-import { createToolDatabase, type ToolDatabase } from '../server/db';
+import {
+  buildPgPoolConfig,
+  createToolDatabase,
+  type ToolDatabase,
+} from '../server/db';
 import { createApp } from '../server/index';
 import {
   deduplicateFetchedAgents,
@@ -1131,5 +1135,51 @@ Multi-agent
         else process.env[k] = v;
       }
     }
+  });
+
+  it('normalizes Neon Postgres SSL pool config without pg-connection-string warnings', async () => {
+    const neonCfg = buildPgPoolConfig(
+      'postgresql://user:pass@ep-demo-pooler.ap-southeast-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require',
+      5,
+    );
+    assert.match(neonCfg.connectionString, /sslmode=verify-full/);
+    assert.deepEqual(neonCfg.ssl, { rejectUnauthorized: true });
+
+    const { Pool } = await import('pg');
+    const warnings: string[] = [];
+    const onWarn = (w: Error) => warnings.push(w.message);
+    process.on('warning', onWarn);
+    const pool = new Pool(neonCfg);
+    await new Promise((r) => setTimeout(r, 20));
+    process.off('warning', onWarn);
+    await pool.end();
+    assert.equal(
+      warnings.some((m) => m.includes('SSL modes')),
+      false,
+      'Must not emit pg-connection-string SSL mode warning',
+    );
+
+    const compatCfg = buildPgPoolConfig(
+      'postgresql://user:pass@ep-demo-pooler.neon.tech/neondb?uselibpqcompat=true&sslmode=require',
+      5,
+    );
+    assert.match(compatCfg.connectionString, /uselibpqcompat=true/);
+    assert.match(compatCfg.connectionString, /sslmode=require/);
+    assert.deepEqual(compatCfg.ssl, { rejectUnauthorized: false });
+
+    const relaxedCfg = buildPgPoolConfig(
+      'postgresql://user:pass@ep-demo-pooler.neon.tech/neondb?sslmode=require&channel_binding=require',
+      5,
+      true,
+    );
+    assert.ok(!relaxedCfg.connectionString.includes('sslmode='));
+    assert.ok(!relaxedCfg.connectionString.includes('channel_binding='));
+    assert.deepEqual(relaxedCfg.ssl, { rejectUnauthorized: false });
+
+    const localCfg = buildPgPoolConfig(
+      'postgresql://postgres:postgres@localhost:5432/neondb',
+      5,
+    );
+    assert.equal(localCfg.ssl, undefined);
   });
 });

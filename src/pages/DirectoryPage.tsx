@@ -635,21 +635,17 @@ export function DirectoryPage({
         </div>
       </section>
 
-      {/* ExpandableProfileCard Featured Spotlight with Landing-01 Scroll Reveal */}
+      {/* ExpandableProfileCard Featured Spotlight */}
       {!hasActiveFilters &&
         currentPage === 1 &&
         settings.showSpotlight &&
         featuredTools.length > 0 && (
           <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-            <LandingScrollSection>
-              <LandingScrollItem>
-                <FeaturedSpotlight
-                  tools={tools}
-                  upvotedSlugs={upvotedSlugs}
-                  onUpvote={handleUpvote}
-                />
-              </LandingScrollItem>
-            </LandingScrollSection>
+            <FeaturedSpotlight
+              tools={tools}
+              upvotedSlugs={upvotedSlugs}
+              onUpvote={handleUpvote}
+            />
           </section>
         )}
 
@@ -703,11 +699,13 @@ export function DirectoryPage({
         ) : (
           <>
             <motion.div
-              key={`${selectedType}-${selectedCategory}-${selectedPricing}-${sortBy}-${currentPage}-${debouncedSearch}`}
+              key={`${selectedType}-${selectedCategory}-${selectedPricing}-${sortBy}-${debouncedSearch}`}
               variants={LANDING_CONTAINER_VARIANTS}
-              initial="hidden"
+              initial={false}
               animate="visible"
-              className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
+              className={`grid grid-cols-1 gap-6 transition-opacity duration-150 md:grid-cols-2 lg:grid-cols-3 ${
+                loading ? 'opacity-65' : 'opacity-100'
+              }`}
             >
               {tools.map((tool, index) => (
                 <ToolCard
@@ -722,7 +720,7 @@ export function DirectoryPage({
             </motion.div>
 
             <PaginationBar
-              page={pagination.page}
+              page={currentPage}
               totalPages={pagination.totalPages}
               totalItems={pagination.total}
               pageLimit={pagination.limit}

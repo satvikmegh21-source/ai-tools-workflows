@@ -1,10 +1,33 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { build as buildWithEsbuild } from 'esbuild';
 import path from 'node:path';
 
+function ensureServerlessApiBundlePlugin(): Plugin {
+  let isSsr = false;
+  let isBuild = false;
+  return {
+    name: 'koshai-serverless-api-bundle',
+    configResolved(resolved) {
+      isBuild = resolved.command === 'build';
+      isSsr = Boolean(resolved.build?.ssr);
+    },
+    async closeBundle() {
+      if (!isBuild || isSsr) return;
+      await buildWithEsbuild({
+        entryPoints: [path.resolve(__dirname, 'server/index.ts')],
+        bundle: true,
+        platform: 'node',
+        format: 'cjs',
+        outfile: path.resolve(__dirname, 'dist/server/api.cjs'),
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), ensureServerlessApiBundlePlugin()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),

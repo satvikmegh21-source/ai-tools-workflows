@@ -445,14 +445,48 @@ function isTlsConnectionError(err: unknown): boolean {
   );
 }
 
-function buildPgPoolConfig(
+function normalizePostgresSslUrl(connectionString: string): {
+  connectionString: string;
+  verifyFull: boolean;
+} {
+  try {
+    const parsed = new URL(connectionString);
+    const sslMode = (parsed.searchParams.get('sslmode') || '').toLowerCase();
+    const useLibpqCompat =
+      (parsed.searchParams.get('uselibpqcompat') || '').toLowerCase() === 'true';
+
+    if (useLibpqCompat) {
+      return {
+        connectionString: parsed.toString(),
+        verifyFull: sslMode === 'verify-full',
+      };
+    }
+
+    if (sslMode === 'prefer' || sslMode === 'require' || sslMode === 'verify-ca') {
+      parsed.searchParams.set('sslmode', 'verify-full');
+      return {
+        connectionString: parsed.toString(),
+        verifyFull: true,
+      };
+    }
+
+    return {
+      connectionString: parsed.toString(),
+      verifyFull: sslMode === 'verify-full',
+    };
+  } catch {
+    return {
+      connectionString,
+      verifyFull: connectionString.toLowerCase().includes('sslmode=verify-full'),
+    };
+  }
+}
+
+export function buildPgPoolConfig(
   connectionString: string,
   max: number,
   forceRelaxedSsl = false,
 ) {
-  const effectiveUrl = forceRelaxedSsl
-    ? stripSslParamsFromUrl(connectionString)
-    : connectionString;
   const lower = connectionString.toLowerCase();
   const isLocal =
     lower.includes('localhost') ||
@@ -460,19 +494,34 @@ function buildPgPoolConfig(
     lower.includes('@db:');
   const sslDisabled = lower.includes('sslmode=disable');
 
+  if (isLocal || sslDisabled) {
+    return {
+      connectionString,
+      max,
+      connectionTimeoutMillis: 10000,
+      idleTimeoutMillis: 20000,
+    };
+  }
+
+  if (forceRelaxedSsl) {
+    return {
+      connectionString: stripSslParamsFromUrl(connectionString),
+      max,
+      connectionTimeoutMillis: 10000,
+      idleTimeoutMillis: 20000,
+      ssl: { rejectUnauthorized: false },
+    };
+  }
+
+  const normalized = normalizePostgresSslUrl(connectionString);
   return {
-    connectionString: effectiveUrl,
+    connectionString: normalized.connectionString,
     max,
     connectionTimeoutMillis: 10000,
     idleTimeoutMillis: 20000,
-    ...(isLocal || sslDisabled
-      ? {}
-      : {
-          ssl:
-            !forceRelaxedSsl && lower.includes('sslmode=verify-full')
-              ? { rejectUnauthorized: true }
-              : { rejectUnauthorized: false },
-        }),
+    ssl: normalized.verifyFull
+      ? { rejectUnauthorized: true }
+      : { rejectUnauthorized: false },
   };
 }
 

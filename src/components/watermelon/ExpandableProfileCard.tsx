@@ -171,21 +171,22 @@ export function ExpandableProfileCard({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close spotlight preview"
-                className="absolute top-4 right-4 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)]/90 text-[var(--ink-primary)] shadow-xs backdrop-blur-sm transition-colors hover:bg-[var(--surface-elevated)]"
+                className="absolute top-3 right-3 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)]/95 text-[var(--ink-primary)] shadow-sm backdrop-blur-sm transition-colors hover:bg-[var(--surface-elevated)] md:top-4 md:right-4"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
 
               <div className="relative h-56 w-full shrink-0 overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] md:h-full md:w-[42%] md:border-r md:border-b-0">
-                {imageSrc ? (
+                {safeImageSrc && !imgError ? (
                   <motion.img
                     layoutId={`image-${layoutId}`}
-                    src={imageSrc}
+                    src={safeImageSrc}
                     alt={`${title} official preview icon`}
                     width={380}
                     height={380}
                     loading="lazy"
                     decoding="async"
+                    onError={() => setImgError(true)}
                     className="h-full w-full object-cover"
                   />
                 ) : (

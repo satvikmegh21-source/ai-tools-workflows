@@ -175,14 +175,16 @@ export function FilterBar({
       <div className="mx-auto max-w-7xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
         {/* Entry Type Switcher: All / AI Tools / AI Agents */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <ContinuousTabs
-            tabs={typeTabs}
-            activeId={selectedType}
-            onChange={(id) => onTypeChange(id as 'all' | EntryType)}
-            layoutId="entry-type-tabs"
-            tone="dark"
-            ariaLabel="Browse AI tools or AI agents"
-          />
+          <div className="no-scrollbar max-w-full overflow-x-auto py-0.5">
+            <ContinuousTabs
+              tabs={typeTabs}
+              activeId={selectedType}
+              onChange={(id) => onTypeChange(id as 'all' | EntryType)}
+              layoutId="entry-type-tabs"
+              tone="dark"
+              ariaLabel="Browse AI tools or AI agents"
+            />
+          </div>
 
           <p className="text-xs text-[var(--ink-muted)]">
             {selectedType === 'agent'
@@ -203,7 +205,7 @@ export function FilterBar({
 
         {/* Secondary bar: Pricing filter, Result counter, Sort */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="no-scrollbar flex max-w-full items-center gap-2 overflow-x-auto py-0.5">
+          <div className="no-scrollbar flex min-w-0 max-w-full items-center gap-2 overflow-x-auto py-0.5">
             <span className="mr-0.5 shrink-0 font-mono-code text-[11px] font-medium tracking-wider text-[var(--ink-muted)] uppercase">
               Pricing:
             </span>

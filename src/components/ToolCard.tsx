@@ -59,12 +59,9 @@ export function ToolCard({
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [agentsExpanded, setAgentsExpanded] = useState(false);
 
-  const [tilt, setTilt] = useState({
-    rotateX: 0,
-    rotateY: 0,
-    translateY: 0,
-    sheenX: 50,
-    sheenY: 50,
+  const [sheen, setSheen] = useState({
+    x: 50,
+    y: 50,
     isHovered: false,
   });
 
@@ -94,8 +91,6 @@ export function ToolCard({
       const relX = (event.clientX - rect.left) / rect.width;
       const relY = (event.clientY - rect.top) / rect.height;
 
-      const rotateY = clamp((relX - 0.5) * 4, -2, 2);
-      const rotateX = clamp((0.5 - relY) * 4, -2, 2);
       const sheenX = clamp(relX * 100, 0, 100);
       const sheenY = clamp(relY * 100, 0, 100);
 
@@ -103,12 +98,9 @@ export function ToolCard({
         cancelAnimationFrame(rafRef.current);
       }
       rafRef.current = requestAnimationFrame(() => {
-        setTilt({
-          rotateX,
-          rotateY,
-          translateY: -2,
-          sheenX,
-          sheenY,
+        setSheen({
+          x: sheenX,
+          y: sheenY,
           isHovered: true,
         });
       });
@@ -120,25 +112,12 @@ export function ToolCard({
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
     }
-    setTilt({
-      rotateX: 0,
-      rotateY: 0,
-      translateY: 0,
-      sheenX: 50,
-      sheenY: 50,
+    setSheen({
+      x: 50,
+      y: 50,
       isHovered: false,
     });
   }, []);
-
-  const cardStyle: React.CSSProperties = prefersReducedMotion
-    ? {}
-    : {
-        transform: `perspective(1000px) rotateX(${tilt.rotateX.toFixed(2)}deg) rotateY(${tilt.rotateY.toFixed(2)}deg) translateY(${tilt.translateY}px)`,
-        transition: tilt.isHovered
-          ? 'transform 90ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease'
-          : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease',
-        willChange: 'transform',
-      };
 
   return (
     <motion.div
@@ -149,8 +128,7 @@ export function ToolCard({
         ref={cardRef}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        style={cardStyle}
-        className={`tilt-card-surface relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] transition-colors hover:border-[var(--border-strong)] ${
+        className={`tilt-card-surface relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-md ${
           compact ? 'p-4' : 'p-6'
         }`}
       >
@@ -160,8 +138,8 @@ export function ToolCard({
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 transition-opacity duration-200"
             style={{
-              opacity: tilt.isHovered ? 1 : 0,
-              background: `radial-gradient(340px circle at ${tilt.sheenX}% ${tilt.sheenY}%, rgba(148, 163, 184, 0.08), transparent 65%)`,
+              opacity: sheen.isHovered ? 1 : 0,
+              background: `radial-gradient(340px circle at ${sheen.x}% ${sheen.y}%, rgba(148, 163, 184, 0.08), transparent 65%)`,
             }}
           />
         )}
@@ -178,8 +156,8 @@ export function ToolCard({
                 priority={index < 3}
               />
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h2 className="truncate text-base font-semibold tracking-tight text-[var(--ink-primary)]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h2 className="text-base font-semibold tracking-tight text-[var(--ink-primary)]">
                     <Link
                       to={`/guide/${tool.slug}`}
                       className="underline-offset-4 hover:underline"
@@ -346,8 +324,7 @@ export function ToolCard({
 
           <Link to={`/guide/${tool.slug}`} className="group/int">
             <ShimmerButton
-              type="button"
-              tabIndex={-1}
+              as="span"
               className="cursor-pointer px-3.5 py-2 text-xs"
             >
               <span>How to Use</span>
