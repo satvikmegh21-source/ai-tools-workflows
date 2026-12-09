@@ -45,6 +45,14 @@ function loadLocalEnv(): void {
   }
 }
 
+function clampSafeHttpErrorStatus(status: unknown): number {
+  if (typeof status !== 'number' || !Number.isInteger(status)) return 500;
+  if (status >= 400 && status <= 499) return status;
+  if (status >= 500 && status <= 503) return status;
+  if (status >= 504 && status < 600) return 503;
+  return 500;
+}
+
 const PG_SQLSTATE_REGEX = /^[0-9A-Z]{5}$/;
 
 function buildSafeApiErrorBody(
@@ -166,15 +174,11 @@ function buildSafeApiErrorBody(
     };
   }
 
-  const statusCode =
-    typeof err === 'object' &&
-    err !== null &&
-    'status' in err &&
-    typeof (err as { status?: unknown }).status === 'number' &&
-    (err as { status: number }).status >= 400 &&
-    (err as { status: number }).status < 600
-      ? (err as { status: number }).status
-      : 500;
+  const rawStatus =
+    typeof err === 'object' && err !== null && 'status' in err
+      ? (err as { status?: unknown }).status
+      : undefined;
+  const statusCode = clampSafeHttpErrorStatus(rawStatus);
 
   return {
     statusCode,
@@ -209,6 +213,7 @@ export function createApp(toolDb: ToolDatabase) {
     }),
   );
   app.use(express.json({ limit: '512kb' }));
+  app.use(express.urlencoded({ extended: true, limit: '512kb' }));
 
   // Ensure every /api and /api/* response declares application/json consistently
   app.use('/api', (_req, res, next) => {
@@ -283,10 +288,18 @@ export function createApp(toolDb: ToolDatabase) {
 
   const authRouter = createAuthRouter();
   app.use('/api/auth', authRouter);
-  app.use('/api/admin/login', (req, res, next) => {
-    req.url = '/login';
-    authRouter(req, res, next);
-  });
+  const authAliases: Array<[string, string]> = [
+    ['/api/login', '/login'],
+    ['/api/logout', '/logout'],
+    ['/api/me', '/me'],
+    ['/api/admin/login', '/login'],
+  ];
+  for (const [mountPath, targetPath] of authAliases) {
+    app.use(mountPath, (req, res, next) => {
+      req.url = targetPath;
+      authRouter(req, res, next);
+    });
+  }
   app.use('/api/admin', createAdminRouter(toolDb));
   app.use('/api/tools', createToolsRouter(toolDb));
   app.use('/api/agents', createAgentsRouter(toolDb));

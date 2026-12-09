@@ -1,21 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import vercelHandler from '../api/index';
+import vercelCatchAllHandler from '../api/[...route]';
 import { createToolDatabase, type ToolDatabase } from '../server/db';
-
-const require = createRequire(import.meta.url);
-const vercelHandler = require('../api/index.cjs') as (
-  req: http.IncomingMessage,
-  res: http.ServerResponse,
-) => Promise<void>;
-const vercelCatchAllHandler = require('../api/[...route].cjs') as (
-  req: http.IncomingMessage,
-  res: http.ServerResponse,
-) => Promise<void>;
 import { createApp } from '../server/index';
 import {
   deduplicateFetchedAgents,
@@ -689,7 +680,7 @@ Multi-agent
     assert.equal(healthBody.code, 'OK');
     assert.equal(typeof healthBody.timestamp, 'string');
 
-    // Verify vercel.json, native catch-all api/[...route].cjs, & api/index.cjs handler exports
+    // Verify vercel.json, api/index.ts, & api/[...route].ts exports
     const vercelConfigPath = path.resolve(process.cwd(), 'vercel.json');
     const vercelConfig = JSON.parse(fs.readFileSync(vercelConfigPath, 'utf8')) as {
       outputDirectory: string;
@@ -697,6 +688,8 @@ Multi-agent
       headers?: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
     };
     assert.equal(vercelConfig.outputDirectory, 'dist/client');
+    assert.equal(vercelConfig.rewrites[0]?.source, '/api/(.*)');
+    assert.equal(vercelConfig.rewrites[0]?.destination, '/api/index');
     const spaFallback = vercelConfig.rewrites.find(
       (r) => r.destination === '/index.html',
     );
@@ -943,7 +936,7 @@ Multi-agent
     }
   });
 
-  it('handles POST /api/tools/submit through api/[...route].cjs with JSON response (never 405 empty body)', async () => {
+  it('handles POST /api/tools/submit through api/[...route].ts with JSON response (never 405 empty body)', async () => {
     const catchAllHttp = http.createServer((req, res) => {
       void vercelCatchAllHandler(req, res);
     });
@@ -1008,6 +1001,130 @@ Multi-agent
       await new Promise<void>((resolve) =>
         catchAllHttp.close(() => resolve()),
       );
+    }
+  });
+
+  it('supports /api/login, /api/admin/login (JSON & form-urlencoded), strict cookie attributes, missing secret 503, and clamps 505 errors', async () => {
+    const savedEnvVars = {
+      NODE_ENV: process.env.NODE_ENV,
+      VERCEL: process.env.VERCEL,
+      ADMIN_EMAIL: process.env.ADMIN_EMAIL,
+      ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
+      ADMIN_SESSION_SECRET: process.env.ADMIN_SESSION_SECRET,
+    };
+
+    try {
+      // Accidental leading/trailing whitespace in env vars is trimmed safely
+      process.env.ADMIN_EMAIL = '  curator@koshai.test  ';
+      process.env.ADMIN_PASSWORD = '  super-secret-pass-123  ';
+      process.env.ADMIN_SESSION_SECRET = 'test-session-secret-key-0123456789';
+
+      // Empty credentials -> 400 JSON
+      const emptyLoginRes = await fetch(`${baseUrl}/api/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      assert.equal(emptyLoginRes.status, 400);
+      const emptyLoginBody = await emptyLoginRes.json();
+      assert.equal(emptyLoginBody.ok, false);
+      assert.equal(emptyLoginBody.code, 'MISSING_CREDENTIALS');
+
+      // Wrong password on /api/admin/login -> 401 JSON
+      const badAdminRes = await fetch(`${baseUrl}/api/admin/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'curator@koshai.test',
+          password: 'wrong-password',
+        }),
+      });
+      assert.equal(badAdminRes.status, 401);
+      const badAdminBody = await badAdminRes.json();
+      assert.equal(badAdminBody.ok, false);
+      assert.equal(badAdminBody.code, 'INVALID_CREDENTIALS');
+
+      // URL-encoded login on /api/login succeeds (express.urlencoded registered)
+      const formLoginRes = await fetch(`${baseUrl}/api/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'email=curator%40koshai.test&password=super-secret-pass-123',
+      });
+      assert.equal(formLoginRes.status, 200);
+      const formLoginBody = await formLoginRes.json();
+      assert.equal(formLoginBody.isAdmin, true);
+      const setCookieHeader = formLoginRes.headers.get('set-cookie') ?? '';
+      assert.match(setCookieHeader, /HttpOnly/i);
+      assert.match(setCookieHeader, /SameSite=Lax/i);
+      assert.match(setCookieHeader, /Path=\//i);
+
+      // In production/Vercel, Secure=true is enforced on cookies & missing ADMIN_SESSION_SECRET returns 503 JSON
+      process.env.NODE_ENV = 'production';
+      process.env.VERCEL = '1';
+      const prodLoginRes = await fetch(`${baseUrl}/api/admin/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'curator@koshai.test',
+          password: 'super-secret-pass-123',
+        }),
+      });
+      assert.equal(prodLoginRes.status, 200);
+      assert.match(prodLoginRes.headers.get('set-cookie') ?? '', /Secure/i);
+
+      delete process.env.ADMIN_SESSION_SECRET;
+      const missingSecretRes = await fetch(`${baseUrl}/api/admin/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'curator@koshai.test',
+          password: 'super-secret-pass-123',
+        }),
+      });
+      assert.equal(missingSecretRes.status, 503);
+      const missingSecretBody = await missingSecretRes.json();
+      assert.equal(missingSecretBody.ok, false);
+      assert.equal(missingSecretBody.code, 'MISSING_ADMIN_SESSION_SECRET');
+
+      // Global error status guard never returns invalid HTTP 505
+      const status505Db = {
+        ...toolDb,
+        async listTools() {
+          const err = new Error('Simulated 505 upstream status') as Error & {
+            status?: number;
+          };
+          err.status = 505;
+          throw err;
+        },
+      } as unknown as ToolDatabase;
+
+      const statusServer = await new Promise<
+        ReturnType<ReturnType<typeof createApp>['listen']>
+      >((resolve) => {
+        const s = createApp(status505Db).listen(0, '127.0.0.1', () =>
+          resolve(s),
+        );
+      });
+      try {
+        const statusAddr = statusServer.address() as AddressInfo;
+        const clampedRes = await fetch(
+          `http://127.0.0.1:${statusAddr.port}/api/tools?sort=popular&page=1&limit=12`,
+        );
+        assert.notEqual(clampedRes.status, 505);
+        assert.equal(clampedRes.status, 503);
+        const clampedBody = await clampedRes.json();
+        assert.equal(clampedBody.ok, false);
+        assert.equal(typeof clampedBody.code, 'string');
+      } finally {
+        await new Promise<void>((resolve) =>
+          statusServer.close(() => resolve()),
+        );
+      }
+    } finally {
+      for (const [k, v] of Object.entries(savedEnvVars)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
     }
   });
 });

@@ -2,20 +2,27 @@ import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { Router } from 'express';
 import { z } from 'zod';
-import { createRateLimiter } from './middleware/security';
+import { asyncHandler, createRateLimiter } from './middleware/security';
 
 const COOKIE_NAME = 'koshai_admin_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 
 const EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
 
-function getSessionSecret(): string {
-  return process.env.ADMIN_SESSION_SECRET?.trim() || EPHEMERAL_SECRET;
+function requiresConfiguredSessionSecret(): boolean {
+  return process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+}
+
+function getSessionSecret(): string | null {
+  const configured = process.env.ADMIN_SESSION_SECRET?.trim();
+  if (configured) return configured;
+  if (requiresConfiguredSessionSecret()) return null;
+  return EPHEMERAL_SECRET;
 }
 
 function getExpectedCredentials(): { email: string; password: string } | null {
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase() || '';
-  const password = process.env.ADMIN_PASSWORD || '';
+  const password = process.env.ADMIN_PASSWORD?.trim() || '';
   if (!email || !password) {
     return null;
   }
@@ -23,13 +30,17 @@ function getExpectedCredentials(): { email: string; password: string } | null {
 }
 
 function isSecureCookieRequest(req: Request): boolean {
-  return (
-    process.env.NODE_ENV === 'production' &&
-    (req.secure ||
-      req.headers['x-forwarded-proto'] === 'https' ||
-      Boolean(process.env.VERCEL) ||
-      process.env.COOKIE_SECURE === 'true')
-  );
+  if (process.env.COOKIE_SECURE === 'true' || Boolean(process.env.VERCEL)) {
+    return true;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    const host = (req.hostname || req.headers.host || '').toLowerCase();
+    if (host.startsWith('localhost') || host.startsWith('127.0.0.1')) {
+      return Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https');
+    }
+    return true;
+  }
+  return Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https');
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -38,20 +49,29 @@ function safeEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(hashA, hashB);
 }
 
-function signPayload(payloadB64: string): string {
+function signPayload(payloadB64: string, secret: string): string {
   return crypto
-    .createHmac('sha256', getSessionSecret())
+    .createHmac('sha256', secret)
     .update(payloadB64)
     .digest('base64url');
 }
 
 export function createSessionToken(email: string): string {
+  const secret = getSessionSecret();
+  if (!secret) {
+    const err = new Error(
+      'Server auth configuration missing: ADMIN_SESSION_SECRET is not configured.',
+    ) as Error & { code?: string; status?: number };
+    err.code = 'MISSING_ADMIN_SESSION_SECRET';
+    err.status = 503;
+    throw err;
+  }
   const payload = JSON.stringify({
     sub: email,
     exp: Date.now() + SESSION_TTL_MS,
   });
   const payloadB64 = Buffer.from(payload, 'utf8').toString('base64url');
-  const sig = signPayload(payloadB64);
+  const sig = signPayload(payloadB64, secret);
   return `${payloadB64}.${sig}`;
 }
 
@@ -59,12 +79,14 @@ export function verifySessionToken(
   token: string | undefined,
 ): { email: string } | null {
   if (!token) return null;
+  const secret = getSessionSecret();
+  if (!secret) return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payloadB64, providedSig] = parts;
   if (!payloadB64 || !providedSig) return null;
 
-  const expectedSig = signPayload(payloadB64);
+  const expectedSig = signPayload(payloadB64, secret);
   if (!safeEqual(providedSig, expectedSig)) return null;
 
   try {
@@ -131,7 +153,9 @@ export function requireAdmin(
   const session = getAdminSession(req);
   if (!session) {
     res.status(401).json({
+      ok: false,
       error: 'Unauthorized. Valid admin session required.',
+      code: 'UNAUTHORIZED',
     });
     return;
   }
@@ -145,7 +169,7 @@ const loginSchema = z
     password: z.string().min(1, 'Password is required').max(200),
   })
   .refine((data) => Boolean(data.email || data.username), {
-    message: 'Admin email is required.',
+    message: 'Email or username is required.',
   });
 
 export function createAuthRouter(): Router {
@@ -157,66 +181,114 @@ export function createAuthRouter(): Router {
     message: 'Too many login attempts. Please wait 15 minutes before trying again.',
   });
 
-  router.get('/me', (req, res) => {
-    const session = getAdminSession(req);
-    if (!session) {
-      res.json({ isAdmin: false, email: null, username: null });
-      return;
-    }
-    res.json({ isAdmin: true, email: session.email, username: session.email });
-  });
-
-  router.post('/login', loginLimiter, (req, res) => {
-    const parsed = loginSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Admin email and password are required.' });
-      return;
-    }
-
-    const expected = getExpectedCredentials();
-    if (!expected) {
-      res.status(503).json({
-        error: 'Admin credentials are not configured on the server.',
+  router.get(
+    '/me',
+    asyncHandler(async (req, res) => {
+      const session = getAdminSession(req);
+      if (!session) {
+        res.json({ ok: true, isAdmin: false, email: null, username: null });
+        return;
+      }
+      res.json({
+        ok: true,
+        isAdmin: true,
+        email: session.email,
+        username: session.email,
       });
-      return;
-    }
+    }),
+  );
 
-    const submittedEmail = (
-      parsed.data.email ??
-      parsed.data.username ??
-      ''
-    )
-      .trim()
-      .toLowerCase();
-    const validEmail = safeEqual(submittedEmail, expected.email);
-    const validPass = safeEqual(parsed.data.password, expected.password);
+  router.post(
+    '/login',
+    loginLimiter,
+    asyncHandler(async (req, res) => {
+      const parsed = loginSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          ok: false,
+          error: 'Email and password are required.',
+          code: 'MISSING_CREDENTIALS',
+        });
+        return;
+      }
 
-    if (!validEmail || !validPass) {
-      res.status(401).json({ error: 'Invalid admin email or password.' });
-      return;
-    }
+      const expected = getExpectedCredentials();
+      if (!expected) {
+        res.status(503).json({
+          ok: false,
+          error: 'Admin credentials are not configured on the server.',
+          code: 'MISSING_ADMIN_CREDENTIALS',
+        });
+        return;
+      }
 
-    const token = createSessionToken(expected.email);
-    res.cookie(COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: SESSION_TTL_MS,
-      secure: isSecureCookieRequest(req),
+      if (!getSessionSecret()) {
+        res.status(503).json({
+          ok: false,
+          error:
+            'Server auth configuration missing: ADMIN_SESSION_SECRET is not configured.',
+          code: 'MISSING_ADMIN_SESSION_SECRET',
+        });
+        return;
+      }
+
+      const submittedEmail = (
+        parsed.data.email ??
+        parsed.data.username ??
+        ''
+      )
+        .trim()
+        .toLowerCase();
+      const validEmail = safeEqual(submittedEmail, expected.email);
+      const validPass = safeEqual(parsed.data.password, expected.password);
+
+      if (!validEmail || !validPass) {
+        res.status(401).json({
+          ok: false,
+          error: 'Invalid email or password.',
+          code: 'INVALID_CREDENTIALS',
+        });
+        return;
+      }
+
+      const token = createSessionToken(expected.email);
+      res.cookie(COOKIE_NAME, token, {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: SESSION_TTL_MS,
+        secure: isSecureCookieRequest(req),
+      });
+
+      res.json({
+        ok: true,
+        isAdmin: true,
+        email: expected.email,
+        username: expected.email,
+      });
+    }),
+  );
+
+  router.all('/login', (_req, res) => {
+    res.status(405).json({
+      ok: false,
+      error: 'Method not allowed. Send POST with credentials.',
+      code: 'METHOD_NOT_ALLOWED',
     });
-
-    res.json({ isAdmin: true, email: expected.email, username: expected.email });
   });
 
-  router.post('/logout', (req, res) => {
-    res.clearCookie(COOKIE_NAME, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      secure: isSecureCookieRequest(req),
-    });
-    res.json({ isAdmin: false, email: null, username: null });
-  });
+  router.post(
+    '/logout',
+    asyncHandler(async (req, res) => {
+      res.clearCookie(COOKIE_NAME, {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        secure: isSecureCookieRequest(req),
+      });
+      res.json({ ok: true, isAdmin: false, email: null, username: null });
+    }),
+  );
 
   return router;
 }

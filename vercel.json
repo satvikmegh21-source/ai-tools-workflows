@@ -5,6 +5,14 @@
   "outputDirectory": "dist/client",
   "rewrites": [
     {
+      "source": "/api/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api",
+      "destination": "/api/index"
+    },
+    {
       "source": "/((?!api(?:/|$)|assets/|robots\\.txt$|sitemap\\.xml$|.*\\..*).*)",
       "destination": "/index.html"
     }
