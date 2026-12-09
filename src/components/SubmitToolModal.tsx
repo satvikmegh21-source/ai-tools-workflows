@@ -111,6 +111,31 @@ export function SubmitToolModal({
     event.preventDefault();
     setError(null);
 
+    if (name.trim().length < 2) {
+      setError('Please enter a tool name (at least 2 characters).');
+      return;
+    }
+
+    if (!isSafeHttpUrl(officialUrl)) {
+      setError('Official URL must start with https:// or http://.');
+      return;
+    }
+
+    if (tagline.trim().length < 10) {
+      setError('Tagline must be at least 10 characters.');
+      return;
+    }
+
+    if (description.trim().length < 20) {
+      setError('Detailed description must be at least 20 characters.');
+      return;
+    }
+
+    if (overview.trim().length < 10) {
+      setError('Workflow overview must be at least 10 characters.');
+      return;
+    }
+
     const validSteps = steps
       .map((s) => ({
         title: s.title.trim(),
@@ -119,7 +144,7 @@ export function SubmitToolModal({
       .filter((s) => s.title.length > 0 && s.instruction.length > 0);
 
     if (validSteps.length === 0) {
-      setError('Please include at least one complete usage step.');
+      setError('Please include at least one complete usage step (both title and instruction).');
       return;
     }
 
@@ -145,10 +170,6 @@ export function SubmitToolModal({
       .map((line) => line.trim())
       .filter((line) => line.length >= 3);
 
-    if (!isSafeHttpUrl(officialUrl)) {
-      setError('Official URL must start with https:// or http://.');
-      return;
-    }
     if (logoUrl.trim() && !isSafeHttpUrl(logoUrl)) {
       setError('Logo URL must start with https:// or http://.');
       return;
@@ -238,17 +259,11 @@ export function SubmitToolModal({
 
         {/* Form Body */}
         <form
+          noValidate
           onSubmit={handleSubmit}
-          className="overflow-y-auto px-6 py-6 space-y-6"
+          className="flex min-h-0 flex-1 flex-col"
         >
-          {error && (
-            <div
-              role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
-            >
-              {error}
-            </div>
-          )}
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 space-y-6">
 
           {/* Tool Identity */}
           <div className="space-y-4">
@@ -397,7 +412,7 @@ export function SubmitToolModal({
               </label>
               <textarea
                 required
-                minLength={15}
+                minLength={10}
                 rows={2}
                 value={overview}
                 onChange={(e) => setOverview(e.target.value)}
@@ -667,30 +682,41 @@ export function SubmitToolModal({
               />
             </div>
           </div>
+          </div>
 
-          {/* Footer */}
-          <div className="flex items-center justify-end gap-3 border-t border-[#E5E7EB] pt-4">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={submitting}
-              className="tactile-press rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-sm font-medium text-[#475569] hover:bg-[#F9FAFB] hover:text-[#0F172A]"
-            >
-              Cancel
-            </button>
-            <ShimmerButton
-              type="submit"
-              disabled={submitting}
-              className="cursor-pointer px-4 py-2 text-sm disabled:opacity-60"
-            >
-              {submitting
-                ? isAdmin
-                  ? 'Publishing...'
-                  : 'Submitting...'
-                : isAdmin
-                  ? 'Publish Tool & Guide'
-                  : 'Submit for Review'}
-            </ShimmerButton>
+          {/* Footer (pinned below scroll body so errors & submit stay visible) */}
+          <div className="shrink-0 space-y-3 border-t border-[#E5E7EB] bg-white px-6 py-4">
+            {error && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+              >
+                {error}
+              </div>
+            )}
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={handleClose}
+                disabled={submitting}
+                className="tactile-press rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-sm font-medium text-[#475569] hover:bg-[#F9FAFB] hover:text-[#0F172A]"
+              >
+                Cancel
+              </button>
+              <ShimmerButton
+                type="submit"
+                disabled={submitting}
+                className="cursor-pointer px-4 py-2 text-sm disabled:opacity-60"
+              >
+                {submitting
+                  ? isAdmin
+                    ? 'Publishing...'
+                    : 'Submitting...'
+                  : isAdmin
+                    ? 'Publish Tool & Guide'
+                    : 'Submit for Review'}
+              </ShimmerButton>
+            </div>
           </div>
         </form>
       </motion.div>

@@ -12,6 +12,10 @@ const vercelHandler = require('../api/index.cjs') as (
   req: http.IncomingMessage,
   res: http.ServerResponse,
 ) => Promise<void>;
+const vercelCatchAllHandler = require('../api/[...route].cjs') as (
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+) => Promise<void>;
 import { createApp } from '../server/index';
 import {
   deduplicateFetchedAgents,
@@ -685,7 +689,7 @@ Multi-agent
     assert.equal(healthBody.code, 'OK');
     assert.equal(typeof healthBody.timestamp, 'string');
 
-    // Verify vercel.json & Vercel handler export
+    // Verify vercel.json, native catch-all api/[...route].cjs, & api/index.cjs handler exports
     const vercelConfigPath = path.resolve(process.cwd(), 'vercel.json');
     const vercelConfig = JSON.parse(fs.readFileSync(vercelConfigPath, 'utf8')) as {
       outputDirectory: string;
@@ -693,8 +697,6 @@ Multi-agent
       headers?: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
     };
     assert.equal(vercelConfig.outputDirectory, 'dist/client');
-    assert.equal(vercelConfig.rewrites[0]?.source, '/api/(.*)');
-    assert.equal(vercelConfig.rewrites[0]?.destination, '/api/index');
     const spaFallback = vercelConfig.rewrites.find(
       (r) => r.destination === '/index.html',
     );
@@ -704,10 +706,15 @@ Multi-agent
       'SPA fallback must not capture /api/* paths',
     );
     assert.ok(
+      !new RegExp(`^${spaFallback.source.replace(/^\//, '')}$`).test('api/tools/submit'),
+      'SPA fallback must not capture POST /api/tools/submit',
+    );
+    assert.ok(
       vercelConfig.headers?.some((h) => h.source === '/api/(.*)'),
       'vercel.json should declare no-store headers on /api/(.*)',
     );
     assert.equal(typeof vercelHandler, 'function');
+    assert.equal(typeof vercelCatchAllHandler, 'function');
   });
 
   it('handles empty query defaults, empty results, and structured 500 JSON error codes cleanly', async () => {
@@ -933,6 +940,74 @@ Multi-agent
           process.env[k] = v;
         }
       }
+    }
+  });
+
+  it('handles POST /api/tools/submit through api/[...route].cjs with JSON response (never 405 empty body)', async () => {
+    const catchAllHttp = http.createServer((req, res) => {
+      void vercelCatchAllHandler(req, res);
+    });
+    await new Promise<void>((resolve) =>
+      catchAllHttp.listen(0, '127.0.0.1', () => resolve()),
+    );
+
+    const g = globalThis as typeof globalThis & { __koshaiAppPromise?: unknown };
+    const savedAppPromise = g.__koshaiAppPromise;
+    const savedNodeEnv = process.env.NODE_ENV;
+
+    try {
+      const memDb = await createToolDatabase(':memory:');
+      const { createApp: mkApp } = await import('../server/index');
+      g.__koshaiAppPromise = Promise.resolve(mkApp(memDb));
+
+      const addr = catchAllHttp.address() as AddressInfo;
+      const submitRes = await fetch(
+        `http://127.0.0.1:${addr.port}/api/tools/submit`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: 'Vercel CatchAll Tool',
+            tagline: 'Validates POST /api/tools/submit via catch-all function.',
+            description:
+              'Submitted through api/[...route].cjs to verify native Vercel POST handling.',
+            category: 'LLMs & Chat',
+            pricing_model: 'Freemium',
+            official_url: 'https://example.com/catchall-tool',
+            usage_guide: {
+              overview: 'Provide clear context before running the tool.',
+              steps: [
+                {
+                  step_number: 1,
+                  title: 'Configure Context',
+                  instruction: 'Set up your workspace prompt inputs cleanly.',
+                },
+              ],
+              starter_prompts: [],
+              best_practices: [],
+              agents: [],
+              video_tutorial_url: null,
+            },
+          }),
+        },
+      );
+
+      assert.equal(submitRes.status, 201);
+      assert.match(
+        submitRes.headers.get('content-type') ?? '',
+        /application\/json/i,
+      );
+      const created = await submitRes.json();
+      assert.equal(created.name, 'Vercel CatchAll Tool');
+      assert.equal(created.status, 'pending');
+      await memDb.close();
+    } finally {
+      g.__koshaiAppPromise = savedAppPromise;
+      if (savedNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = savedNodeEnv;
+      await new Promise<void>((resolve) =>
+        catchAllHttp.close(() => resolve()),
+      );
     }
   });
 });
