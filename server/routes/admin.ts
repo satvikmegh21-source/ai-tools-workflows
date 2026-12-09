@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { isValidSlug } from '../../shared/security';
 import { requireAdmin } from '../auth';
-import type { ToolDatabase } from '../db';
+import { redactConnectionSecrets, type ToolDatabase } from '../db';
 import { asyncHandler } from '../middleware/security';
 import { syncAgentsFromFreeRegistries } from '../services/agentSyncService';
 import {
@@ -167,12 +167,17 @@ export function createAdminRouter(toolDb: ToolDatabase): Router {
         });
         res.json(summary);
       } catch (err) {
-        const message =
+        const rawMessage =
           err instanceof Error
             ? err.message
             : 'Unable to sync AI agents from GitHub registries.';
-        console.error('[admin/sync-agents] Failed:', message);
-        res.status(502).json({ error: message });
+        const safeMessage = redactConnectionSecrets(rawMessage);
+        console.error('[admin/sync-agents] Failed:', safeMessage);
+        res.status(502).json({
+          ok: false,
+          error: safeMessage,
+          code: 'AGENT_SYNC_FAILED',
+        });
       }
     }),
   );

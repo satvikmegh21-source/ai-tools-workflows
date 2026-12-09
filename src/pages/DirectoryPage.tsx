@@ -260,14 +260,17 @@ export function DirectoryPage({
                 limit: PAGE_LIMIT,
                 signal,
               });
+        if (signal?.aborted) return;
         setData(result);
       } catch (err) {
-        if ((err as Error).name === 'AbortError') return;
+        if (signal?.aborted || (err as Error).name === 'AbortError') return;
         setError(
           err instanceof Error ? err.message : 'Unable to load AI directory.',
         );
       } finally {
-        setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
     },
     [
@@ -681,7 +684,9 @@ export function DirectoryPage({
         ) : tools.length === 0 ? (
           <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-6 py-16 text-center">
             <p className="text-base font-semibold text-[var(--ink-primary)]">
-              No matching AI tools found
+              {selectedType === 'agent'
+                ? 'No matching AI agents found'
+                : 'No matching AI tools found'}
             </p>
             <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
               Try broadening your search keywords or clearing category and pricing filters.
@@ -692,7 +697,7 @@ export function DirectoryPage({
               className="tactile-press mt-5 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent-primary)] px-4 py-2 text-xs font-medium text-[var(--accent-contrast)]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Show all tools
+              {selectedType === 'agent' ? 'Show all agents' : 'Show all tools'}
             </button>
           </div>
         ) : (
@@ -721,6 +726,7 @@ export function DirectoryPage({
               totalPages={pagination.totalPages}
               totalItems={pagination.total}
               pageLimit={pagination.limit}
+              itemLabel={selectedType === 'agent' ? 'agents' : 'tools'}
               onPageChange={(nextPage) =>
                 updateFilter('page', String(nextPage))
               }

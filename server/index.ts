@@ -542,10 +542,19 @@ export default handleServerlessRequest;
 function isDirectExecution(): boolean {
   if (!process.argv[1] || process.env.VERCEL || process.env.NODE_ENV === 'test')
     return false;
+  if (
+    typeof require !== 'undefined' &&
+    typeof module !== 'undefined' &&
+    require.main !== module
+  ) {
+    return false;
+  }
   try {
+    const currentUrl =
+      typeof import.meta !== 'undefined' ? import.meta.url : undefined;
+    if (!currentUrl) return false;
     return (
-      path.resolve(process.argv[1]) ===
-      path.resolve(fileURLToPath(import.meta.url))
+      path.resolve(process.argv[1]) === path.resolve(fileURLToPath(currentUrl))
     );
   } catch {
     return false;

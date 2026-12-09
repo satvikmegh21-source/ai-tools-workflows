@@ -7,6 +7,7 @@ interface PaginationBarProps {
   totalPages: number;
   totalItems: number;
   pageLimit: number;
+  itemLabel?: string;
   onPageChange: (page: number) => void;
 }
 
@@ -15,6 +16,7 @@ export function PaginationBar({
   totalPages,
   totalItems,
   pageLimit,
+  itemLabel = 'tools',
   onPageChange,
 }: PaginationBarProps) {
   if (totalPages <= 1) return null;
@@ -36,7 +38,7 @@ export function PaginationBar({
         <span className="font-semibold text-[var(--ink-primary)] tabular-nums">
           {totalItems}
         </span>{' '}
-        tools
+        {itemLabel}
       </p>
 
       <LayoutGroup id="directory-pagination">

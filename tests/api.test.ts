@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import vercelHandler from '../api/index';
 import { createToolDatabase, type ToolDatabase } from '../server/db';
+
+const require = createRequire(import.meta.url);
+const vercelHandler = require('../api/index.cjs') as (
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+) => Promise<void>;
 import { createApp } from '../server/index';
 import {
   deduplicateFetchedAgents,
