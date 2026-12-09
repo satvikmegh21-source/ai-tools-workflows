@@ -20,16 +20,21 @@ function getSessionSecret(): string | null {
   return EPHEMERAL_SECRET;
 }
 
-function getExpectedCredentials(): { email: string; password: string } | null {
+function getExpectedCredentials(): {
+  email: string;
+  password: string;
+  passwordHash: string;
+} | null {
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase() || '';
   const password = process.env.ADMIN_PASSWORD?.trim() || '';
-  if (!email || !password) {
+  const passwordHash = process.env.ADMIN_PASSWORD_HASH?.trim() || '';
+  if (!email || (!password && !passwordHash)) {
     return null;
   }
-  return { email, password };
+  return { email, password, passwordHash };
 }
 
-function isSecureCookieRequest(req: Request): boolean {
+export function isSecureCookieRequest(req: Request): boolean {
   if (process.env.COOKIE_SECURE === 'true' || Boolean(process.env.VERCEL)) {
     return true;
   }
@@ -43,10 +48,33 @@ function isSecureCookieRequest(req: Request): boolean {
   return Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https');
 }
 
-function safeEqual(a: string, b: string): boolean {
+export function safeEqual(a: string, b: string): boolean {
   const hashA = crypto.createHash('sha256').update(a).digest();
   const hashB = crypto.createHash('sha256').update(b).digest();
   return crypto.timingSafeEqual(hashA, hashB);
+}
+
+export function hashPasswordScrypt(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+export function verifyScryptHash(password: string, storedHash: string): boolean {
+  const parts = storedHash.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const [, salt, expectedHex] = parts;
+  if (!salt || !expectedHex) return false;
+  try {
+    const expectedBuf = Buffer.from(expectedHex, 'hex');
+    const derivedBuf = crypto.scryptSync(password, salt, expectedBuf.length);
+    if (expectedBuf.length === 0 || derivedBuf.length !== expectedBuf.length) {
+      return false;
+    }
+    return crypto.timingSafeEqual(derivedBuf, expectedBuf);
+  } catch {
+    return false;
+  }
 }
 
 function signPayload(payloadB64: string, secret: string): string {
@@ -240,7 +268,9 @@ export function createAuthRouter(): Router {
         .trim()
         .toLowerCase();
       const validEmail = safeEqual(submittedEmail, expected.email);
-      const validPass = safeEqual(parsed.data.password, expected.password);
+      const validPass = expected.passwordHash
+        ? verifyScryptHash(parsed.data.password, expected.passwordHash)
+        : safeEqual(parsed.data.password, expected.password);
 
       if (!validEmail || !validPass) {
         res.status(401).json({

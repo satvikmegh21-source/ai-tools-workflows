@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { isValidSlug } from '../../shared/security';
 import { requireAdmin } from '../auth';
 import { redactConnectionSecrets, type ToolDatabase } from '../db';
-import { asyncHandler } from '../middleware/security';
+import { asyncHandler, createRateLimiter } from '../middleware/security';
 import { syncAgentsFromFreeRegistries } from '../services/agentSyncService';
 import {
   createToolSchema,
@@ -24,6 +24,13 @@ export function createAdminRouter(toolDb: ToolDatabase): Router {
 
   // Strictly protect every /api/admin endpoint with server-side session verification
   router.use(requireAdmin);
+
+  const syncLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    keyPrefix: 'admin-sync',
+    message: 'Sync rate limit reached. Please wait before syncing again.',
+  });
 
   router.get(
     '/tools',
@@ -151,6 +158,7 @@ export function createAdminRouter(toolDb: ToolDatabase): Router {
 
   router.post(
     '/sync-agents',
+    syncLimiter,
     asyncHandler(async (req, res) => {
       const parsed = syncAgentsBodySchema.safeParse(req.body ?? {});
       if (!parsed.success) {

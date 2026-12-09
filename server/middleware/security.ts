@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { parseCookies } from '../auth';
+import { isSecureCookieRequest, parseCookies, safeEqual } from '../auth';
 
 export function asyncHandler(
   fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>,
@@ -76,7 +76,11 @@ export function createRateLimiter({
         Math.ceil((existing.resetAt - now) / 1000),
       );
       res.setHeader('Retry-After', String(retryAfterSec));
-      res.status(429).json({ error: message });
+      res.status(429).json({
+        ok: false,
+        error: message,
+        code: 'RATE_LIMITED',
+      });
       return;
     }
 
@@ -90,12 +94,6 @@ function signVotes(payloadB64: string): string {
     .createHmac('sha256', getVoteSecret())
     .update(payloadB64)
     .digest('base64url');
-}
-
-function safeEqual(a: string, b: string): boolean {
-  const hashA = crypto.createHash('sha256').update(a).digest();
-  const hashB = crypto.createHash('sha256').update(b).digest();
-  return crypto.timingSafeEqual(hashA, hashB);
 }
 
 export function getVotedSlugsFromCookie(req: Request): string[] {
@@ -155,9 +153,7 @@ export function recordUpvoteGuard(
     sameSite: 'lax',
     path: '/',
     maxAge: VOTE_COOKIE_TTL_MS,
-    secure:
-      process.env.NODE_ENV === 'production' &&
-      (req.secure || process.env.COOKIE_SECURE === 'true'),
+    secure: isSecureCookieRequest(req),
   });
 }
 
@@ -227,6 +223,12 @@ export function securityHeadersMiddleware(
     'camera=(), microphone=(), geolocation=()',
   );
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  if (process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL)) {
+    res.setHeader(
+      'Strict-Transport-Security',
+      'max-age=31536000; includeSubDomains',
+    );
+  }
   res.setHeader(
     'Content-Security-Policy',
     [

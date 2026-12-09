@@ -212,8 +212,8 @@ export function createApp(toolDb: ToolDatabase) {
       credentials: true,
     }),
   );
-  app.use(express.json({ limit: '512kb' }));
-  app.use(express.urlencoded({ extended: true, limit: '512kb' }));
+  app.use(express.json({ limit: '100kb' }));
+  app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
   // Ensure every /api and /api/* response declares application/json consistently
   app.use('/api', (_req, res, next) => {
@@ -300,7 +300,12 @@ export function createApp(toolDb: ToolDatabase) {
       authRouter(req, res, next);
     });
   }
-  app.use('/api/admin', createAdminRouter(toolDb));
+  const adminRouter = createAdminRouter(toolDb);
+  app.use('/api/admin', adminRouter);
+  app.use('/api/sync', (req, res, next) => {
+    req.url = '/sync-agents';
+    adminRouter(req, res, next);
+  });
   app.use('/api/tools', createToolsRouter(toolDb));
   app.use('/api/agents', createAgentsRouter(toolDb));
 

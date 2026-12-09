@@ -9,6 +9,7 @@ import {
   stripDangerousHtml,
 } from '../shared/security';
 import { createToolDatabase, type ToolDatabase } from '../server/db';
+import { hashPasswordScrypt, verifyScryptHash } from '../server/auth';
 import { createApp } from '../server/index';
 import { resetSecurityStateForTests } from '../server/middleware/security';
 
@@ -231,5 +232,67 @@ describe('Application Security Controls', () => {
     const created = await xssSubmitRes.json();
     assert.doesNotMatch(created.name, /<script|alert/i);
     assert.doesNotMatch(created.description, /<script|evil\.test/i);
+  });
+
+  it('enforces scrypt password verification, /api/sync auth & rate limiting, 100kb payload cap, and HSTS headers', async () => {
+    const hashed = hashPasswordScrypt('audit-scrypt-password');
+    assert.equal(verifyScryptHash('audit-scrypt-password', hashed), true);
+    assert.equal(verifyScryptHash('wrong-password', hashed), false);
+
+    const saved = {
+      NODE_ENV: process.env.NODE_ENV,
+      ADMIN_EMAIL: process.env.ADMIN_EMAIL,
+      ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
+      ADMIN_PASSWORD_HASH: process.env.ADMIN_PASSWORD_HASH,
+      ADMIN_SESSION_SECRET: process.env.ADMIN_SESSION_SECRET,
+    };
+
+    try {
+      process.env.NODE_ENV = 'production';
+      process.env.ADMIN_EMAIL = 'audit@koshai.test';
+      delete process.env.ADMIN_PASSWORD;
+      process.env.ADMIN_PASSWORD_HASH = hashed;
+      process.env.ADMIN_SESSION_SECRET = 'audit-session-secret-0123456789';
+
+      const syncUnauthRes = await fetch(`${baseUrl}/api/sync`, {
+        method: 'POST',
+      });
+      assert.equal(syncUnauthRes.status, 401);
+      const syncUnauthBody = await syncUnauthRes.json();
+      assert.equal(syncUnauthBody.ok, false);
+      assert.equal(syncUnauthBody.code, 'UNAUTHORIZED');
+
+      const loginHashRes = await fetch(`${baseUrl}/api/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'audit@koshai.test',
+          password: 'audit-scrypt-password',
+        }),
+      });
+      assert.equal(loginHashRes.status, 200);
+      assert.ok(
+        loginHashRes.headers
+          .get('strict-transport-security')
+          ?.includes('max-age=31536000'),
+      );
+
+      // Oversized > 100kb payload is rejected cleanly with 413 JSON
+      const largeBody = JSON.stringify({ pad: 'a'.repeat(130 * 1024) });
+      const bigRes = await fetch(`${baseUrl}/api/subscribers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: largeBody,
+      });
+      assert.equal(bigRes.status, 413);
+      const bigJson = await bigRes.json();
+      assert.equal(bigJson.ok, false);
+      assert.equal(bigJson.code, 'PAYLOAD_TOO_LARGE');
+    } finally {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
   });
 });

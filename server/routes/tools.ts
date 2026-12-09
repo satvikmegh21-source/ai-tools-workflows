@@ -66,7 +66,7 @@ export const createToolSchema = z.object({
     overview: z
       .string()
       .trim()
-      .min(15, 'Guide overview must be at least 15 characters')
+      .min(10, 'Guide overview must be at least 10 characters')
       .max(2000),
     steps: z
       .array(
