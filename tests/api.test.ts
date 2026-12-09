@@ -684,10 +684,15 @@ Multi-agent
     const vercelConfigPath = path.resolve(process.cwd(), 'vercel.json');
     const vercelConfig = JSON.parse(fs.readFileSync(vercelConfigPath, 'utf8')) as {
       outputDirectory: string;
+      functions?: Record<string, { includeFiles?: string }>;
       rewrites: Array<{ source: string; destination: string }>;
       headers?: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
     };
     assert.equal(vercelConfig.outputDirectory, 'dist/client');
+    assert.equal(
+      vercelConfig.functions?.['api/**/*.ts']?.includeFiles,
+      'dist/server/**',
+    );
     assert.equal(vercelConfig.rewrites[0]?.source, '/api/(.*)');
     assert.equal(vercelConfig.rewrites[0]?.destination, '/api/index');
     const spaFallback = vercelConfig.rewrites.find(

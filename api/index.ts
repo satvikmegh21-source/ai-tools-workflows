@@ -1,34 +1,23 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
-import path from 'node:path';
 
 type ServerlessHandler = (
   req: IncomingMessage,
   res: ServerResponse,
 ) => Promise<void>;
 
+const runtimeRequire = createRequire(import.meta.url);
 let cachedHandler: ServerlessHandler | null = null;
-
-function resolveRequireFn(): NodeRequire {
-  if (typeof import.meta !== 'undefined' && typeof import.meta.url === 'string') {
-    return createRequire(import.meta.url);
-  }
-  if (typeof require === 'function') {
-    return require;
-  }
-  return createRequire(path.resolve(process.cwd(), 'api', 'index.ts'));
-}
 
 function loadServerlessHandler(): ServerlessHandler {
   if (cachedHandler) return cachedHandler;
 
-  const reqFn = resolveRequireFn();
   let mod: {
     handleServerlessRequest?: ServerlessHandler;
     default?: ServerlessHandler;
   };
   try {
-    mod = reqFn('../dist/server/api.cjs') as {
+    mod = runtimeRequire('../dist/server/api.cjs') as {
       handleServerlessRequest?: ServerlessHandler;
       default?: ServerlessHandler;
     };
