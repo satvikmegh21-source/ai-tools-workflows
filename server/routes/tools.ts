@@ -234,7 +234,9 @@ export function createToolsRouter(toolDb: ToolDatabase): Router {
       const parsed = listToolsQuerySchema.safeParse(req.query);
       if (!parsed.success) {
         res.status(400).json({
+          ok: false,
           error: 'Invalid query parameters',
+          code: 'INVALID_QUERY',
           details: parsed.error.flatten(),
         });
         return;
@@ -242,7 +244,10 @@ export function createToolsRouter(toolDb: ToolDatabase): Router {
 
       const result = await toolDb.listTools(parsed.data);
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.status(200).json(result);
+      res.status(200).json({
+        ok: true,
+        ...result,
+      });
     }),
   );
 
@@ -251,13 +256,21 @@ export function createToolsRouter(toolDb: ToolDatabase): Router {
     asyncHandler(async (req, res) => {
       const slug = String(req.params.slug || '');
       if (!isValidSlug(slug)) {
-        res.status(404).json({ error: 'AI tool not found' });
+        res.status(404).json({
+          ok: false,
+          error: 'AI tool not found',
+          code: 'NOT_FOUND',
+        });
         return;
       }
 
       const tool = await toolDb.getToolBySlug(slug);
       if (!tool) {
-        res.status(404).json({ error: 'AI tool not found' });
+        res.status(404).json({
+          ok: false,
+          error: 'AI tool not found',
+          code: 'NOT_FOUND',
+        });
         return;
       }
       const related_tools = await toolDb.getRelatedTools(
@@ -265,7 +278,7 @@ export function createToolsRouter(toolDb: ToolDatabase): Router {
         tool.slug,
         4,
       );
-      res.json({ ...tool, related_tools });
+      res.json({ ok: true, ...tool, related_tools });
     }),
   );
 
@@ -384,7 +397,9 @@ export function createAgentsRouter(toolDb: ToolDatabase): Router {
       const parsed = listToolsQuerySchema.safeParse(req.query);
       if (!parsed.success) {
         res.status(400).json({
+          ok: false,
           error: 'Invalid query parameters',
+          code: 'INVALID_QUERY',
           details: parsed.error.flatten(),
         });
         return;
@@ -396,6 +411,7 @@ export function createAgentsRouter(toolDb: ToolDatabase): Router {
       });
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.status(200).json({
+        ok: true,
         ...result,
         agents: result.tools,
       });

@@ -6,6 +6,7 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
+import { Analytics } from '@vercel/analytics/react';
 import type { InitialRouteData } from '@shared/seo';
 import type { AdminAuthState, ToolWithGuide } from '@shared/types';
 import { fetchAdminSession, logoutAdmin } from '@/api/client';
@@ -276,6 +277,7 @@ export default function App({ initialData }: { initialData?: InitialRouteData })
       <BrowserRouter>
         <AppShell initialData={initialData} />
       </BrowserRouter>
+      <Analytics />
     </AppProviders>
   );
 }
