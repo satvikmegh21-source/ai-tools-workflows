@@ -281,6 +281,7 @@ interface ThemeEditBadgeProps {
   resolvedTheme: ResolvedTheme;
   onSelectTheme: (mode: ThemeMode) => void;
   compact?: boolean;
+  labelClassName?: string;
   align?: 'right' | 'left';
   className?: string;
 }
@@ -327,6 +328,7 @@ export function ThemeEditBadge({
   resolvedTheme,
   onSelectTheme,
   compact = false,
+  labelClassName,
   align = 'right',
   className,
 }: ThemeEditBadgeProps) {
@@ -382,7 +384,11 @@ export function ThemeEditBadge({
           )}
         >
           <ActiveIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span className={compact ? 'hidden sm:inline' : 'inline'}>
+          <span
+            className={
+              labelClassName ?? (compact ? 'hidden sm:inline' : 'inline')
+            }
+          >
             Theme: {activeMeta.shortLabel}
           </span>
           <BiSolidPencil

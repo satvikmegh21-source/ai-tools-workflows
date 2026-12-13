@@ -142,9 +142,9 @@ export function Header({
         ref={navRef}
         className="sticky top-0 z-30 w-full border-b border-[var(--border-subtle)] bg-[var(--surface-page)]/95 backdrop-blur-md"
       >
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 2xl:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 2xl:px-8">
           {/* Left: Brand + Navigation2 Desktop Mega-Menu */}
-          <div className="flex min-w-0 shrink items-center gap-2 2xl:gap-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2 2xl:gap-4">
             <Link
               to="/"
               className="group flex shrink-0 items-center gap-2 text-[var(--ink-primary)] focus:outline-none"
@@ -171,18 +171,18 @@ export function Header({
 
             <nav
               aria-label="Primary Navigation"
-              className="hidden items-center gap-0.5 whitespace-nowrap lg:flex"
+              className="no-scrollbar hidden min-w-0 items-center gap-0.5 overflow-x-auto whitespace-nowrap lg:flex"
             >
               <Link
                 to="/"
-                className="shrink-0 rounded-xl px-2 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] 2xl:px-2.5 2xl:text-sm"
+                className="shrink-0 rounded-xl px-1.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] xl:px-2 2xl:px-2.5 2xl:text-sm"
               >
                 AI Tools
               </Link>
 
               <Link
                 to="/?type=agent#directory"
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl px-2 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] 2xl:gap-1.5 2xl:px-2.5 2xl:text-sm"
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl px-1.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] xl:px-2 2xl:gap-1.5 2xl:px-2.5 2xl:text-sm"
               >
                 <Bot className="h-3.5 w-3.5 text-[var(--ink-primary)]" aria-hidden="true" />
                 <span>AI Agents</span>
@@ -191,7 +191,7 @@ export function Header({
               <button
                 type="button"
                 onClick={() => setMatcherOpen(true)}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] 2xl:gap-1.5 2xl:px-2.5 2xl:text-sm"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-1.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] xl:px-2 2xl:gap-1.5 2xl:px-2.5 2xl:text-sm"
               >
                 <Compass className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
                 <span>Discover Agents</span>
@@ -199,7 +199,7 @@ export function Header({
 
               <Link
                 to="/about"
-                className="flex shrink-0 items-center gap-1.5 rounded-xl px-2 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] 2xl:px-2.5 2xl:text-sm"
+                className="flex shrink-0 items-center gap-1.5 rounded-xl px-1.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] xl:px-2 2xl:px-2.5 2xl:text-sm"
               >
                 <span>Methodology</span>
                 <span className="hidden h-5 items-center rounded-full bg-[var(--accent-primary)] px-2 text-[10px] font-semibold text-[var(--accent-contrast)] 2xl:inline-flex">
@@ -218,7 +218,7 @@ export function Header({
                   aria-expanded={megaMenuOpen}
                   aria-haspopup="true"
                   className={cn(
-                    'inline-flex cursor-pointer items-center gap-1 rounded-xl px-2 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors 2xl:px-2.5 2xl:text-sm',
+                    'inline-flex cursor-pointer items-center gap-1 rounded-xl px-1.5 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors xl:px-2 2xl:px-2.5 2xl:text-sm',
                     megaMenuOpen
                       ? 'bg-[var(--surface-subtle)] text-[var(--ink-primary)]'
                       : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]',
@@ -237,7 +237,7 @@ export function Header({
 
               <Link
                 to="/dashboard"
-                className="shrink-0 rounded-xl px-2 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] 2xl:px-2.5 2xl:text-sm"
+                className="shrink-0 rounded-xl px-1.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] xl:px-2 2xl:px-2.5 2xl:text-sm"
               >
                 Dashboard
               </Link>
@@ -247,30 +247,41 @@ export function Header({
           {/* Right: Quick Search, GitHub, Theme EditBadge, Profile, Add New Disclosure */}
           <div className="hidden shrink-0 items-center gap-1 lg:flex 2xl:gap-1.5">
             {showSearch ? (
-              <div className="relative flex w-32 items-center 2xl:mr-0.5 2xl:w-40">
-                <Search
-                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)] 2xl:left-3"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder="Search tools..."
-                  aria-label="Search AI tools"
-                  className="h-9 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] pr-11 pl-7 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:border-[var(--ink-primary)] focus:bg-[var(--surface-card)] focus:outline-none 2xl:pr-14 2xl:pl-8"
-                />
+              <>
                 <button
                   type="button"
                   onClick={() => setCommandOpen(true)}
-                  title="Quick Jump Palette (⌘K)"
+                  title="Search tools (⌘K)"
                   aria-label="Open quick jump search"
-                  className="absolute right-1.5 top-1/2 inline-flex -translate-y-1/2 cursor-pointer items-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] xl:hidden"
                 >
-                  <Command className="h-2.5 w-2.5" aria-hidden="true" />
-                  <span>K</span>
+                  <Search className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
-              </div>
+                <div className="relative hidden w-32 items-center xl:flex 2xl:mr-0.5 2xl:w-40">
+                  <Search
+                    className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)] 2xl:left-3"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => onSearchChange(e.target.value)}
+                    placeholder="Search tools..."
+                    aria-label="Search AI tools"
+                    className="h-9 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] pr-11 pl-7 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:border-[var(--ink-primary)] focus:bg-[var(--surface-card)] focus:outline-none 2xl:pr-14 2xl:pl-8"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCommandOpen(true)}
+                    title="Quick Jump Palette (⌘K)"
+                    aria-label="Open quick jump search"
+                    className="absolute right-1.5 top-1/2 inline-flex -translate-y-1/2 cursor-pointer items-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                  >
+                    <Command className="h-2.5 w-2.5" aria-hidden="true" />
+                    <span>K</span>
+                  </button>
+                </div>
+              </>
             ) : (
               <button
                 type="button"
@@ -301,6 +312,7 @@ export function Header({
               theme={theme}
               resolvedTheme={resolvedTheme}
               onSelectTheme={setTheme}
+              labelClassName="hidden xl:inline"
             />
 
             <button
