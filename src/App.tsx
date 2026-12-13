@@ -16,6 +16,8 @@ import { WorkspaceProvider, useWorkspace } from '@/context/WorkspaceContext';
 import { ComparisonTray } from '@/components/ComparisonTray';
 import type { AddNewEntityKind } from '@/components/watermelon/create-new-disclosure';
 import { AboutPage } from '@/pages/AboutPage';
+import { AlternativesPage } from '@/pages/AlternativesPage';
+import { BestCollectionPage } from '@/pages/BestCollectionPage';
 import { CategoryPage } from '@/pages/CategoryPage';
 import { ComparePage } from '@/pages/ComparePage';
 import { DirectoryPage } from '@/pages/DirectoryPage';
@@ -159,6 +161,39 @@ export function AppShell({ initialData }: { initialData?: InitialRouteData }) {
           path="/guide/:slug"
           element={
             <GuideDetailPage
+              onOpenSubmitModal={handleOpenSubmitModal}
+              upvotedSlugs={upvotedSlugs}
+              onRecordUpvote={handleRecordUpvote}
+              initialData={initialData}
+            />
+          }
+        />
+        <Route
+          path="/tool/:slug"
+          element={
+            <GuideDetailPage
+              onOpenSubmitModal={handleOpenSubmitModal}
+              upvotedSlugs={upvotedSlugs}
+              onRecordUpvote={handleRecordUpvote}
+              initialData={initialData}
+            />
+          }
+        />
+        <Route
+          path="/alternatives/:slug"
+          element={
+            <AlternativesPage
+              onOpenSubmitModal={handleOpenSubmitModal}
+              upvotedSlugs={upvotedSlugs}
+              onRecordUpvote={handleRecordUpvote}
+              initialData={initialData}
+            />
+          }
+        />
+        <Route
+          path="/best/:collectionSlug"
+          element={
+            <BestCollectionPage
               onOpenSubmitModal={handleOpenSubmitModal}
               upvotedSlugs={upvotedSlugs}
               onRecordUpvote={handleRecordUpvote}

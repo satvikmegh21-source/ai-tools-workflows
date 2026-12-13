@@ -2,9 +2,105 @@ import {
   TOOL_CATEGORIES,
   type Tool,
   type ToolCategory,
+  type ToolInterface,
   type ToolWithGuide,
   type ToolsListResponse,
 } from './types';
+
+export type BestCollectionSlug =
+  | 'open-source-ai-agents'
+  | 'free-ai-coding-tools'
+  | 'local-ollama-tools'
+  | 'mcp-servers'
+  | 'cli-ai-agents';
+
+export interface BestCollectionConfig {
+  slug: BestCollectionSlug;
+  navLabel: string;
+  headline: string;
+  seoTitle: string;
+  description: string;
+  eyebrow: string;
+  filters: {
+    openSource?: boolean;
+    freeOrByok?: boolean;
+    local?: boolean;
+    mcp?: boolean;
+    interfaces?: ToolInterface[];
+  };
+}
+
+export const BEST_COLLECTIONS: readonly BestCollectionConfig[] = [
+  {
+    slug: 'open-source-ai-agents',
+    navLabel: 'Open-Source AI Agents',
+    headline: 'Best Open-Source AI Agents & Coding Tools (2026)',
+    seoTitle: 'Best Open-Source AI Agents & Coding Tools (2026) | KoshAI',
+    description:
+      'Discover vetted open-source AI agents and developer tools you can inspect, fork, self-host, and run with transparent MIT or Apache-2.0 licenses.',
+    eyebrow: 'Open-Source Collection',
+    filters: { openSource: true },
+  },
+  {
+    slug: 'free-ai-coding-tools',
+    navLabel: 'Free & BYOK AI Coding Tools',
+    headline: 'Best Free & BYOK AI Coding Tools (2026)',
+    seoTitle: 'Best Free & BYOK AI Coding Tools (2026) | KoshAI',
+    description:
+      'Compare free-tier and Bring-Your-Own-Key (BYOK) AI coding assistants, autonomous repo agents, and prompt workflows with zero subscription lock-in.',
+    eyebrow: 'Free & BYOK Track',
+    filters: { freeOrByok: true },
+  },
+  {
+    slug: 'local-ollama-tools',
+    navLabel: 'Local & Ollama AI Tools',
+    headline: 'Best Local & Ollama-Ready AI Tools (2026)',
+    seoTitle: 'Best Local & Ollama-Ready AI Tools (2026) | KoshAI',
+    description:
+      'Run private, offline AI workflows with Ollama, llama.cpp, and vLLM-compatible coding assistants, chat UIs, and autonomous agents.',
+    eyebrow: 'Local-First & Privacy',
+    filters: { local: true },
+  },
+  {
+    slug: 'mcp-servers',
+    navLabel: 'MCP-Compatible Tools & Servers',
+    headline: 'Best MCP-Compatible AI Tools & Servers (2026)',
+    seoTitle: 'Best MCP-Compatible AI Tools & Servers (2026) | KoshAI',
+    description:
+      'Explore AI tools, IDE copilots, and autonomous agents supporting the Model Context Protocol (MCP) for structured tool calling and live context.',
+    eyebrow: 'Model Context Protocol',
+    filters: { mcp: true },
+  },
+  {
+    slug: 'cli-ai-agents',
+    navLabel: 'CLI AI Agents',
+    headline: 'Best CLI AI Agents & Terminal Assistants (2026)',
+    seoTitle: 'Best CLI AI Agents & Terminal Assistants (2026) | KoshAI',
+    description:
+      'Terminal-native AI agents and command-line developer assistants built for fast git workflows, shell automation, and autonomous coding.',
+    eyebrow: 'Terminal & CLI Stack',
+    filters: { interfaces: ['cli'] },
+  },
+] as const;
+
+export const POPULAR_ALTERNATIVE_LINKS: ReadonlyArray<{
+  slug: string;
+  label: string;
+}> = [
+  { slug: 'cursor', label: 'Cursor Alternatives' },
+  { slug: 'claude-sonnet', label: 'Claude Alternatives' },
+  { slug: 'chatgpt', label: 'ChatGPT Alternatives' },
+  { slug: 'github-copilot', label: 'GitHub Copilot Alternatives' },
+  { slug: 'perplexity', label: 'Perplexity Alternatives' },
+  { slug: 'n8n', label: 'n8n Alternatives' },
+];
+
+export function getBestCollectionBySlug(
+  slug: string,
+): BestCollectionConfig | null {
+  const normalized = slug.trim().toLowerCase();
+  return BEST_COLLECTIONS.find((item) => item.slug === normalized) ?? null;
+}
 
 export interface BreadcrumbItem {
   name: string;
@@ -30,6 +126,9 @@ export interface InitialRouteData {
     | 'home'
     | 'category'
     | 'guide'
+    | 'tool'
+    | 'alternatives'
+    | 'best'
     | 'compare'
     | 'about'
     | 'dashboard'
@@ -42,8 +141,11 @@ export interface InitialRouteData {
   baseUrl: string;
   toolsData?: ToolsListResponse;
   category?: ToolCategory;
+  collectionSlug?: BestCollectionSlug;
   toolDetail?: ToolWithGuide;
   relatedTools?: Tool[];
+  alternativesTarget?: ToolWithGuide;
+  alternativesList?: Tool[];
   seo: SeoMetadata;
 }
 
@@ -236,12 +338,136 @@ export function buildPersonJsonLd(baseUrl: string): Record<string, unknown> {
   };
 }
 
+export function buildSoftwareApplicationJsonLd(
+  baseUrl: string,
+  tool: ToolWithGuide,
+  pathPrefix: '/tool' | '/guide' = '/tool',
+): Record<string, unknown> {
+  const isFree =
+    tool.pricing_tier === 'free' ||
+    tool.pricing_model === 'Free' ||
+    tool.pricing_model === 'Open Source' ||
+    tool.is_open_source;
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: tool.name,
+    applicationCategory: tool.category,
+    operatingSystem:
+      tool.interfaces && tool.interfaces.length > 0
+        ? tool.interfaces.map((item) => item.toUpperCase()).join(', ')
+        : 'Web, CLI, Desktop',
+    description: tool.tagline || tool.description,
+    url: `${baseUrl}${pathPrefix}/${tool.slug}`,
+    sameAs: tool.official_url,
+    ...(tool.license ? { license: tool.license } : {}),
+    offers: {
+      '@type': 'Offer',
+      ...(isFree ? { price: '0' } : {}),
+      priceCurrency: 'USD',
+      category: tool.pricing_model,
+    },
+    interactionStatistic: {
+      '@type': 'InteractionCounter',
+      interactionType: 'https://schema.org/LikeAction',
+      userInteractionCount: tool.upvotes_count,
+    },
+  };
+}
+
+export function buildItemListJsonLd(
+  baseUrl: string,
+  name: string,
+  items: Tool[],
+  pathPrefix: '/tool' | '/guide' = '/tool',
+): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name,
+    numberOfItems: items.length,
+    itemListElement: items.slice(0, 25).map((item, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: item.name,
+      url: `${baseUrl}${pathPrefix}/${item.slug}`,
+    })),
+  };
+}
+
+export function buildBestCollectionFaqs(
+  collection: BestCollectionConfig,
+  tools: Tool[],
+): FaqEntry[] {
+  const sampleNames = tools
+    .slice(0, 3)
+    .map((t) => t.name)
+    .join(', ');
+  const openCount = tools.filter((t) => t.is_open_source).length;
+
+  return [
+    {
+      question: `What tools are included in ${collection.navLabel}?`,
+      answer: sampleNames
+        ? `This collection currently indexes ${tools.length} verified platforms including ${sampleNames}, each paired with workflow steps and developer capability metadata.`
+        : `This collection lists vetted AI tools matching the ${collection.eyebrow} criteria.`,
+    },
+    {
+      question: 'How are tools ranked inside KoshAI collections?',
+      answer:
+        'Listings are curated for hands-on developer utility and ordered by editorial verification status and community upvotes, with open-source licenses, MCP compatibility, and local-model flags clearly surfaced.',
+    },
+    {
+      question: 'Are open-source or zero-cost options available in this list?',
+      answer:
+        openCount > 0
+          ? `Yes — ${openCount} tools in this collection are open source, alongside free-tier and BYOK options you can compare side-by-side.`
+          : 'You can inspect each listing’s pricing tier badge (Free, BYOK, Freemium, or Paid) or open our side-by-side comparison matrix to pick the lowest-friction option.',
+    },
+  ];
+}
+
+export function buildAlternativesFaqs(
+  target: ToolWithGuide,
+  alternatives: Tool[],
+): FaqEntry[] {
+  const openOrFree = alternatives.filter(
+    (t) =>
+      t.is_open_source ||
+      t.pricing_tier === 'free' ||
+      t.pricing_tier === 'byok',
+  );
+  const topNames = openOrFree
+    .slice(0, 3)
+    .map((t) => t.name)
+    .join(', ');
+
+  return [
+    {
+      question: `What are the best open-source or free alternatives to ${target.name}?`,
+      answer: topNames
+        ? `Top open-source and free/BYOK alternatives to ${target.name} include ${topNames}, prioritized here for transparent pricing and self-host flexibility.`
+        : `KoshAI ranks ${alternatives.length} tested alternatives in ${target.category} so you can switch without losing workflow speed.`,
+    },
+    {
+      question: `How does ${target.name} compare with alternatives in ${target.category}?`,
+      answer: `${target.name} uses a ${target.pricing_model} model. You can compare licensing, local Ollama support, MCP tool calling, and CLI/IDE interfaces directly in the table above.`,
+    },
+    {
+      question: `Can I run an alternative to ${target.name} locally or via BYOK?`,
+      answer:
+        'Look for the Local / Ollama and Free / BYOK badges in the comparison table to identify tools that work with local weights or your own API key.',
+    },
+  ];
+}
+
 export function buildHomeSeo(baseUrl: string, totalTools: number): SeoMetadata {
-  const title = 'KoshAI: Curated AI Tools Directory & Playbooks';
+  const title = 'KoshAI — AI Tools, Autonomous Agents & Developer Workflows (2026)';
   const description = clampMetaLength(
-    `Browse ${totalTools} hands-on tested AI tools across 7 categories with step-by-step setup playbooks, real limitations, and copy-ready starter prompts.`,
+    `Browse ${totalTools} hands-on tested AI tools, autonomous agents & developer workflows across 7 categories with setup playbooks, MCP flags, and copy-ready prompts.`,
     140,
-    155,
+    158,
   );
   const faqs = buildHomeFaqs(totalTools);
 
@@ -327,9 +553,103 @@ export function buildToolSeo(
     canonicalPath: `/guide/${tool.slug}`,
     ogType: 'article',
     jsonLd: [
+      buildSoftwareApplicationJsonLd(baseUrl, tool, '/guide'),
       buildBreadcrumbJsonLd(baseUrl, breadcrumbs),
       buildFaqJsonLd(buildToolFaqs(tool)),
       buildPersonJsonLd(baseUrl),
+    ],
+  };
+}
+
+export function buildToolRouteSeo(
+  baseUrl: string,
+  tool: ToolWithGuide,
+): SeoMetadata {
+  const catSlug = categoryToSlug(tool.category);
+  const title = `${tool.name} — Features, Pricing, MCP & Workflow Playbook | KoshAI`;
+  const description = clampMetaLength(
+    `${tool.name} (${tool.pricing_model}): ${tool.tagline} Includes ${tool.usage_guide.steps.length} setup steps, ${tool.usage_guide.starter_prompts.length} copy-ready prompts, MCP/local support & alternatives.`,
+    130,
+    160,
+  );
+  const breadcrumbs: BreadcrumbItem[] = [
+    { name: 'Home', path: '/' },
+    { name: tool.category, path: `/category/${catSlug}` },
+    { name: tool.name, path: `/tool/${tool.slug}` },
+  ];
+
+  return {
+    title,
+    description,
+    canonicalPath: `/tool/${tool.slug}`,
+    ogType: 'article',
+    jsonLd: [
+      buildSoftwareApplicationJsonLd(baseUrl, tool, '/tool'),
+      buildBreadcrumbJsonLd(baseUrl, breadcrumbs),
+      buildFaqJsonLd(buildToolFaqs(tool)),
+      buildPersonJsonLd(baseUrl),
+    ],
+  };
+}
+
+export function buildAlternativesSeo(
+  baseUrl: string,
+  target: ToolWithGuide,
+  alternatives: Tool[],
+): SeoMetadata {
+  const title = `Best Open-Source & Free Alternatives to ${target.name} (2026) | KoshAI`;
+  const topNames = alternatives
+    .slice(0, 3)
+    .map((t) => t.name)
+    .join(', ');
+  const description = clampMetaLength(
+    `Compare ${alternatives.length} tested alternatives to ${target.name}${topNames ? ` including ${topNames}` : ''}. Open-source, free/BYOK, local Ollama & MCP options ranked first.`,
+    130,
+    160,
+  );
+  const breadcrumbs: BreadcrumbItem[] = [
+    { name: 'Home', path: '/' },
+    { name: target.name, path: `/tool/${target.slug}` },
+    { name: `${target.name} Alternatives`, path: `/alternatives/${target.slug}` },
+  ];
+
+  return {
+    title,
+    description,
+    canonicalPath: `/alternatives/${target.slug}`,
+    ogType: 'website',
+    jsonLd: [
+      buildItemListJsonLd(
+        baseUrl,
+        `Best Alternatives to ${target.name}`,
+        alternatives,
+        '/tool',
+      ),
+      buildBreadcrumbJsonLd(baseUrl, breadcrumbs),
+      buildFaqJsonLd(buildAlternativesFaqs(target, alternatives)),
+    ],
+  };
+}
+
+export function buildBestCollectionSeo(
+  baseUrl: string,
+  collection: BestCollectionConfig,
+  tools: Tool[],
+): SeoMetadata {
+  const breadcrumbs: BreadcrumbItem[] = [
+    { name: 'Home', path: '/' },
+    { name: collection.navLabel, path: `/best/${collection.slug}` },
+  ];
+
+  return {
+    title: collection.seoTitle,
+    description: clampMetaLength(collection.description, 130, 160),
+    canonicalPath: `/best/${collection.slug}`,
+    ogType: 'website',
+    jsonLd: [
+      buildItemListJsonLd(baseUrl, collection.headline, tools, '/tool'),
+      buildBreadcrumbJsonLd(baseUrl, breadcrumbs),
+      buildFaqJsonLd(buildBestCollectionFaqs(collection, tools)),
     ],
   };
 }
@@ -385,9 +705,9 @@ export function buildCompareSeo(
   baseUrl: string,
   toolNames: string[] = [],
 ): SeoMetadata {
-  const label =
-    toolNames.length >= 2 ? toolNames.slice(0, 4).join(' vs ') : 'AI Tools & Agents';
-  const title = `Compare ${label} | KoshAI Matrix`;
+  const cleaned = toolNames.filter(Boolean).slice(0, 4);
+  const label = cleaned.length >= 2 ? cleaned.join(' vs ') : 'AI Tools & Agents';
+  const title = `Compare ${label} | KoshAI`;
   const description = clampMetaLength(
     `Side-by-side comparison of ${label} across pricing tiers, open source licenses, local Ollama model support, MCP compatibility, and developer interfaces.`,
     140,

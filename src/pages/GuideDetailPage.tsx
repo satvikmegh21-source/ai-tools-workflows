@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
@@ -23,6 +23,7 @@ import {
 } from '@shared/developerMeta';
 import {
   buildToolFaqs,
+  buildToolRouteSeo,
   buildToolSeo,
   categoryToSlug,
   type InitialRouteData,
@@ -92,9 +93,11 @@ export function GuideDetailPage({
   initialData,
 }: GuideDetailPageProps) {
   const { slug } = useParams<{ slug: string }>();
+  const location = useLocation();
+  const isToolRoute = location.pathname.startsWith('/tool/');
 
   const hasInitialTool =
-    initialData?.routeType === 'guide' &&
+    (initialData?.routeType === 'guide' || initialData?.routeType === 'tool') &&
     initialData.toolDetail?.slug === slug;
 
   const [tool, setTool] = useState<ToolWithGuide | null>(
@@ -109,7 +112,9 @@ export function GuideDetailPage({
   );
   const [loading, setLoading] = useState(!hasInitialTool);
   const [notFound, setNotFound] = useState(
-    initialData?.routeType === 'not-found' && initialData.path === `/guide/${slug}`,
+    initialData?.routeType === 'not-found' &&
+      (initialData.path === `/guide/${slug}` ||
+        initialData.path === `/tool/${slug}`),
   );
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<GuideSectionTab>('all');
@@ -124,7 +129,8 @@ export function GuideDetailPage({
   useEffect(() => {
     if (!slug) return;
     if (
-      initialData?.routeType === 'guide' &&
+      (initialData?.routeType === 'guide' ||
+        initialData?.routeType === 'tool') &&
       initialData.toolDetail?.slug === slug &&
       retryCount === 0
     ) {
@@ -199,7 +205,11 @@ export function GuideDetailPage({
       ? window.location.origin
       : 'http://localhost:3001');
 
-  const toolSeo = tool ? buildToolSeo(baseUrl, tool) : null;
+  const toolSeo = tool
+    ? isToolRoute
+      ? buildToolRouteSeo(baseUrl, tool)
+      : buildToolSeo(baseUrl, tool)
+    : null;
   const toolFaqs = tool ? buildToolFaqs(tool) : [];
   const catSlug = tool ? categoryToSlug(tool.category) : '';
 
@@ -452,6 +462,14 @@ export function GuideDetailPage({
                         </span>
                       </button>
                     )}
+
+                    <Link
+                      to={`/alternatives/${tool.slug}`}
+                      className="tactile-press inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                    >
+                      <span>Alternatives</span>
+                      <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                    </Link>
                   </div>
                 </div>
               </div>
@@ -638,13 +656,22 @@ export function GuideDetailPage({
                       >
                         Related AI Tools &amp; Guides
                       </h2>
-                      <Link
-                        to={`/category/${catSlug}`}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:underline"
-                      >
-                        <span>All {tool.category} tools</span>
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-4">
+                        <Link
+                          to={`/alternatives/${tool.slug}`}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-primary)] hover:underline"
+                        >
+                          <span>Alternatives to {tool.name}</span>
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
+                        <Link
+                          to={`/category/${catSlug}`}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:underline"
+                        >
+                          <span>All {tool.category} tools</span>
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

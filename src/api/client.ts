@@ -133,6 +133,23 @@ export async function fetchToolBySlug(
   );
 }
 
+export async function fetchToolAlternatives(
+  slug: string,
+  signal?: AbortSignal,
+): Promise<{ target: ToolWithGuide; alternatives: Tool[]; total: number }> {
+  const routePath = `/api/tools/${encodeURIComponent(slug)}/alternatives`;
+  const res = await apiRequestRaw(routePath, { signal });
+  const contentType = res.headers.get('content-type') ?? '';
+  if (res.status === 404 && isJsonContentType(contentType)) {
+    throw new Error('NOT_FOUND');
+  }
+  return parseJsonResponse<{
+    target: ToolWithGuide;
+    alternatives: Tool[];
+    total: number;
+  }>(res, routePath, 'Failed to load tool alternatives');
+}
+
 export async function upvoteToolBySlug(
   slug: string,
 ): Promise<{ slug: string; upvotes_count: number }> {

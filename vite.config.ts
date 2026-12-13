@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { build as buildWithEsbuild } from 'esbuild';
+import fs from 'node:fs';
 import path from 'node:path';
 
 function ensureServerlessApiBundlePlugin(): Plugin {
@@ -14,7 +15,14 @@ function ensureServerlessApiBundlePlugin(): Plugin {
       isSsr = Boolean(resolved.build?.ssr);
     },
     async closeBundle() {
-      if (!isBuild || isSsr) return;
+      if (!isBuild) return;
+      const clientHtmlPath = path.resolve(__dirname, 'dist/client/index.html');
+      const serverDir = path.resolve(__dirname, 'dist/server');
+      if (fs.existsSync(clientHtmlPath)) {
+        fs.mkdirSync(serverDir, { recursive: true });
+        fs.copyFileSync(clientHtmlPath, path.join(serverDir, 'index.html'));
+      }
+      if (isSsr) return;
       await buildWithEsbuild({
         entryPoints: [path.resolve(__dirname, 'server/index.ts')],
         bundle: true,

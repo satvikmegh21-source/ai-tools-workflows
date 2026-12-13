@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
-import { categoryToSlug } from '@shared/seo';
+import {
+  BEST_COLLECTIONS,
+  categoryToSlug,
+  POPULAR_ALTERNATIVE_LINKS,
+} from '@shared/seo';
 import { TOOL_CATEGORIES } from '@shared/types';
 import { subscribeDigest } from '@/api/client';
 import { cn } from '@/lib/utils';
@@ -202,6 +206,57 @@ export function Footer({ onOpenSubmitModal, totalTools = 0 }: FooterProps) {
             </div>
           </div>
         </div>
+
+        {/* Popular Searches & Collections — Programmatic SEO Internal Linking Hub */}
+        <section
+          aria-label="Popular Searches and Collections"
+          className="border-b border-[var(--border-subtle)] py-7"
+        >
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-mono-code text-[11px] font-semibold tracking-widest text-[var(--ink-muted)] uppercase">
+              {'//'} Popular Searches &amp; Collections
+            </h2>
+            <span className="text-[11px] text-[var(--ink-muted)]">
+              Curated developer tracks &amp; top alternatives
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                Curated AI Collections
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {BEST_COLLECTIONS.map((col) => (
+                  <Link
+                    key={col.slug}
+                    to={`/best/${col.slug}`}
+                    className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-1 text-xs text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                  >
+                    {col.navLabel}
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                Top Tool Alternatives
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {POPULAR_ALTERNATIVE_LINKS.map((alt) => (
+                  <Link
+                    key={alt.slug}
+                    to={`/alternatives/${alt.slug}`}
+                    className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-1 text-xs text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                  >
+                    {alt.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
 
         <div className="relative flex flex-col items-center justify-between gap-4 border-b border-[var(--border-subtle)] py-5 md:flex-row">
           <div className="flex items-center gap-2.5">

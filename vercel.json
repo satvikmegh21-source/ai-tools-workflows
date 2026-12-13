@@ -18,8 +18,20 @@
       "destination": "/api/index"
     },
     {
+      "source": "/sitemap.xml",
+      "destination": "/api/index?__ssr_path=/sitemap.xml"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/api/index?__ssr_path=/robots.txt"
+    },
+    {
+      "source": "/",
+      "destination": "/api/index?__ssr_path=/"
+    },
+    {
       "source": "/((?!api(?:/|$)|assets/|robots\\.txt$|sitemap\\.xml$|.*\\..*).*)",
-      "destination": "/index.html"
+      "destination": "/api/index?__ssr_path=/$1"
     }
   ],
   "headers": [
@@ -29,6 +41,15 @@
         {
           "key": "Cache-Control",
           "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/sitemap.xml",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, s-maxage=3600, stale-while-revalidate=86400"
         }
       ]
     },

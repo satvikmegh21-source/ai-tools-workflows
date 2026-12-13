@@ -28,6 +28,7 @@ import { createAgentsRouter, createToolsRouter } from './routes/tools';
 import {
   buildRobotsTxt,
   buildSitemapXml,
+  renderFallbackHtml,
   renderSsrPage,
   resolveRequestBaseUrl,
 } from './ssr';
@@ -362,6 +363,10 @@ export function createApp(toolDb: ToolDatabase) {
     asyncHandler(async (req, res) => {
       const baseUrl = resolveRequestBaseUrl(req);
       const xml = await buildSitemapXml(baseUrl, toolDb);
+      res.setHeader(
+        'Cache-Control',
+        'public, s-maxage=3600, stale-while-revalidate=86400',
+      );
       res.type('application/xml; charset=utf-8').send(xml);
     }),
   );
@@ -489,18 +494,46 @@ export async function handleServerlessRequest(
       req.headers['x-forwarded-uri']) ||
     '';
 
-  if (
-    (!req.url || req.url === '/api/index' || req.url.startsWith('/api/index?')) &&
-    originalHeaderUrl.startsWith('/api')
-  ) {
-    const qIdx = req.url?.indexOf('?') ?? -1;
-    const qs = qIdx >= 0 && req.url ? req.url.slice(qIdx) : '';
-    req.url = originalHeaderUrl.includes('?')
-      ? originalHeaderUrl
-      : `${originalHeaderUrl}${qs}`;
-  } else if (req.url && !req.url.startsWith('/api')) {
-    req.url = req.url.startsWith('/') ? `/api${req.url}` : `/api/${req.url}`;
+  let isExplicitSsrRoute = false;
+  if (req.url) {
+    try {
+      const parsedIncoming = new URL(req.url, 'http://localhost');
+      const ssrPath = parsedIncoming.searchParams.get('__ssr_path');
+      if (ssrPath !== null) {
+        isExplicitSsrRoute = true;
+        parsedIncoming.searchParams.delete('__ssr_path');
+        const cleanSsrPath = ssrPath.startsWith('/') ? ssrPath : `/${ssrPath}`;
+        const restQs = parsedIncoming.searchParams.toString();
+        req.url = restQs ? `${cleanSsrPath}?${restQs}` : cleanSsrPath;
+      }
+    } catch {
+      // Preserve req.url if URL parsing fails
+    }
   }
+
+  if (!isExplicitSsrRoute) {
+    if (
+      (!req.url || req.url === '/api/index' || req.url.startsWith('/api/index?')) &&
+      originalHeaderUrl.startsWith('/') &&
+      !originalHeaderUrl.startsWith('/api/index')
+    ) {
+      const qIdx = req.url?.indexOf('?') ?? -1;
+      const qs = qIdx >= 0 && req.url ? req.url.slice(qIdx) : '';
+      req.url = originalHeaderUrl.includes('?')
+        ? originalHeaderUrl
+        : `${originalHeaderUrl}${qs}`;
+    } else if (
+      req.url &&
+      !req.url.startsWith('/api') &&
+      req.url !== '/sitemap.xml' &&
+      req.url !== '/robots.txt'
+    ) {
+      req.url = req.url.startsWith('/') ? `/api${req.url}` : `/api/${req.url}`;
+    }
+  }
+
+  const reqPathOnly = (req.url || '/').split('?')[0];
+  const isApiPath = reqPathOnly === '/api' || reqPathOnly.startsWith('/api/');
 
   try {
     const app = await getServerApp();
@@ -532,14 +565,27 @@ export async function handleServerlessRequest(
   } catch (err) {
     const safeLogMsg =
       err instanceof Error ? redactConnectionSecrets(err.message) : String(err);
-    console.error('[serverless] Failed to handle API request:', safeLogMsg);
+    console.error('[serverless] Failed to handle request:', safeLogMsg);
     if (!res.headersSent) {
+      if (!isApiPath) {
+        const baseUrl = resolveRequestBaseUrl(req);
+        if (reqPathOnly === '/robots.txt') {
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          res.end(buildRobotsTxt(baseUrl));
+          return;
+        }
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end(renderFallbackHtml(reqPathOnly, baseUrl));
+        return;
+      }
+
       const { statusCode, payload } = buildSafeApiErrorBody(
         err,
         'Database or server initialization failed.',
       );
-      const isHealthPath =
-        (req.url || '').split('?')[0] === '/api/health';
+      const isHealthPath = reqPathOnly === '/api/health';
       const bodyPayload = isHealthPath
         ? {
             ...payload,

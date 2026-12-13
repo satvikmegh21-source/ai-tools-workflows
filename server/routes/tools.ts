@@ -354,6 +354,44 @@ export function createToolsRouter(toolDb: ToolDatabase): Router {
   );
 
   router.get(
+    '/:slug/alternatives',
+    asyncHandler(async (req, res) => {
+      const slug = String(req.params.slug || '').trim().toLowerCase();
+      if (!isValidSlug(slug)) {
+        res.status(404).json({
+          ok: false,
+          error: 'AI tool not found',
+          code: 'NOT_FOUND',
+        });
+        return;
+      }
+
+      const rawLimit = Number.parseInt(String(req.query.limit ?? '24'), 10);
+      const limit = Number.isFinite(rawLimit)
+        ? Math.min(Math.max(1, rawLimit), 50)
+        : 24;
+
+      const data = await toolDb.getAlternativesForTool(slug, limit);
+      if (!data) {
+        res.status(404).json({
+          ok: false,
+          error: 'AI tool not found',
+          code: 'NOT_FOUND',
+        });
+        return;
+      }
+
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.status(200).json({
+        ok: true,
+        target: data.target,
+        alternatives: data.alternatives,
+        total: data.alternatives.length,
+      });
+    }),
+  );
+
+  router.get(
     '/:slug',
     asyncHandler(async (req, res) => {
       const slug = String(req.params.slug || '');

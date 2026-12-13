@@ -217,6 +217,10 @@ export interface ToolDatabase {
     excludeSlug: string,
     limit?: number,
   ): Promise<Tool[]>;
+  getAlternativesForTool(
+    slug: string,
+    limit?: number,
+  ): Promise<{ target: ToolWithGuide; alternatives: Tool[] } | null>;
   listSitemapEntries(): Promise<
     Array<{ slug: string; category: ToolCategory; created_at: string }>
   >;
@@ -1321,6 +1325,34 @@ async function createPostgresToolDatabase(
       return [...mapped, ...fallbackRes.rows.map(mapToolRow)];
     },
 
+    async getAlternativesForTool(
+      slug: string,
+      limit = 24,
+    ): Promise<{ target: ToolWithGuide; alternatives: Tool[] } | null> {
+      const target = await this.getToolBySlug(slug);
+      if (!target) return null;
+
+      const safeLimit = Math.min(Math.max(1, Math.floor(limit)), 50);
+      const res = await pool.query<RawToolRow>(
+        `SELECT * FROM tools
+         WHERE status = 'approved' AND slug != $1
+         ORDER BY
+           CASE WHEN category = $2 THEN 0 ELSE 1 END ASC,
+           CASE WHEN entry_type = $3 THEN 0 ELSE 1 END ASC,
+           is_open_source DESC,
+           CASE WHEN pricing_tier IN ('free', 'byok') THEN 0 ELSE 1 END ASC,
+           is_featured DESC,
+           upvotes_count DESC
+         LIMIT $4`,
+        [target.slug, target.category, target.entry_type ?? 'tool', safeLimit],
+      );
+
+      return {
+        target,
+        alternatives: res.rows.map(mapToolRow),
+      };
+    },
+
     async listSitemapEntries() {
       const res = await pool.query<{
         slug: string;
@@ -2342,6 +2374,40 @@ async function createSqliteToolDatabase(
         .all(...excludeList, needed) as unknown as RawToolRow[];
 
       return [...mapped, ...fallback.map(mapToolRow)];
+    },
+
+    async getAlternativesForTool(
+      slug: string,
+      limit = 24,
+    ): Promise<{ target: ToolWithGuide; alternatives: Tool[] } | null> {
+      const target = await this.getToolBySlug(slug);
+      if (!target) return null;
+
+      const safeLimit = Math.min(Math.max(1, Math.floor(limit)), 50);
+      const rows = db
+        .prepare(
+          `SELECT * FROM tools
+           WHERE status = 'approved' AND slug != ?
+           ORDER BY
+             CASE WHEN category = ? THEN 0 ELSE 1 END ASC,
+             CASE WHEN entry_type = ? THEN 0 ELSE 1 END ASC,
+             is_open_source DESC,
+             CASE WHEN pricing_tier IN ('free', 'byok') THEN 0 ELSE 1 END ASC,
+             is_featured DESC,
+             upvotes_count DESC
+           LIMIT ?`,
+        )
+        .all(
+          target.slug,
+          target.category,
+          target.entry_type ?? 'tool',
+          safeLimit,
+        ) as unknown as RawToolRow[];
+
+      return {
+        target,
+        alternatives: rows.map(mapToolRow),
+      };
     },
 
     async listSitemapEntries() {

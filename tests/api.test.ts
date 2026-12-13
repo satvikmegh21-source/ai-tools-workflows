@@ -705,8 +705,14 @@ Multi-agent
     );
     assert.equal(vercelConfig.rewrites[0]?.source, '/api/(.*)');
     assert.equal(vercelConfig.rewrites[0]?.destination, '/api/index');
+    const sitemapRewrite = vercelConfig.rewrites.find(
+      (r) => r.source === '/sitemap.xml',
+    );
+    assert.ok(sitemapRewrite?.destination.startsWith('/api/index'));
     const spaFallback = vercelConfig.rewrites.find(
-      (r) => r.destination === '/index.html',
+      (r) =>
+        r.source.includes('api(?:/|$)') &&
+        r.destination.startsWith('/api/index'),
     );
     assert.ok(spaFallback);
     assert.ok(
@@ -716,6 +722,10 @@ Multi-agent
     assert.ok(
       !new RegExp(`^${spaFallback.source.replace(/^\//, '')}$`).test('api/tools/submit'),
       'SPA fallback must not capture POST /api/tools/submit',
+    );
+    assert.ok(
+      !new RegExp(`^${spaFallback.source.replace(/^\//, '')}$`).test('assets/index-123.js'),
+      'SPA fallback must not capture static /assets/* files',
     );
     assert.ok(
       vercelConfig.headers?.some((h) => h.source === '/api/(.*)'),
