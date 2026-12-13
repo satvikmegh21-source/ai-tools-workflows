@@ -44,6 +44,12 @@ export const PRICING_MODELS = [
 
 export type PricingModel = (typeof PRICING_MODELS)[number];
 
+export const PRICING_TIERS = ['free', 'freemium', 'byok', 'paid'] as const;
+export type PricingTier = (typeof PRICING_TIERS)[number];
+
+export const TOOL_INTERFACES = ['cli', 'ide', 'web', 'desktop', 'api'] as const;
+export type ToolInterface = (typeof TOOL_INTERFACES)[number];
+
 export type SortOption = 'popular' | 'newest' | 'name' | 'featured';
 
 export interface GuideStep {
@@ -94,6 +100,12 @@ export interface Tool {
   agent_category?: AgentCategory | null;
   framework_or_stack?: string | null;
   stars_count?: number;
+  is_open_source?: boolean;
+  pricing_tier?: PricingTier;
+  supports_local_models?: boolean;
+  supports_mcp?: boolean;
+  interfaces?: ToolInterface[];
+  license?: string | null;
   agents?: ToolAgent[];
 }
 
@@ -138,6 +150,12 @@ export type UpdateToolPayload = Partial<
     | 'agent_category'
     | 'framework_or_stack'
     | 'stars_count'
+    | 'is_open_source'
+    | 'pricing_tier'
+    | 'supports_local_models'
+    | 'supports_mcp'
+    | 'interfaces'
+    | 'license'
   >
 > & {
   status?: ToolStatus;
@@ -158,6 +176,12 @@ export interface CreateToolPayload {
   agent_category?: AgentCategory | null;
   framework_or_stack?: string | null;
   stars_count?: number;
+  is_open_source?: boolean;
+  pricing_tier?: PricingTier;
+  supports_local_models?: boolean;
+  supports_mcp?: boolean;
+  interfaces?: ToolInterface[];
+  license?: string | null;
   usage_guide: {
     overview: string;
     steps: GuideStep[];

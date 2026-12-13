@@ -28,6 +28,10 @@ import {
   type ToolStatus,
 } from '@shared/types';
 import {
+  DeveloperMetaFieldsInput,
+  type DeveloperMetaDraft,
+} from '@/components/DeveloperMetaFieldsInput';
+import {
   adminApproveTool,
   adminDeleteTool,
   adminRejectTool,
@@ -38,6 +42,11 @@ import {
 } from '@/api/client';
 import { SeoSync } from '@/components/seo/SeoSync';
 import { ToolMonogram } from '@/components/ToolMonogram';
+import type { AddNewEntityKind } from '@/components/watermelon/create-new-disclosure';
+import {
+  InlineAction,
+  type InlineActionStatus,
+} from '@/components/watermelon/inline-action';
 import { cn } from '@/lib/utils';
 
 interface AdminPageProps {
@@ -45,7 +54,7 @@ interface AdminPageProps {
   authLoaded: boolean;
   onAuthChange: (next: AdminAuthState) => void;
   onLogout: () => Promise<void>;
-  onOpenSubmitModal: () => void;
+  onOpenSubmitModal: (preset?: AddNewEntityKind) => void;
   refreshSignal: number;
 }
 
@@ -85,7 +94,17 @@ export function AdminPage({
   const [editPricing, setEditPricing] = useState<PricingModel>('Freemium');
   const [editUrl, setEditUrl] = useState('');
   const [editFeatured, setEditFeatured] = useState(false);
+  const [editDevMeta, setEditDevMeta] = useState<DeveloperMetaDraft>({
+    isOpenSource: false,
+    pricingTier: 'freemium',
+    supportsLocalModels: false,
+    supportsMcp: false,
+    interfaces: ['web'],
+    license: '',
+  });
   const [savingEdit, setSavingEdit] = useState(false);
+  const [editSaveStatus, setEditSaveStatus] =
+    useState<InlineActionStatus>('idle');
 
   const seo = buildAdminSeo(location.pathname);
 
@@ -200,6 +219,16 @@ export function AdminPage({
     setEditPricing(tool.pricing_model);
     setEditUrl(tool.official_url);
     setEditFeatured(tool.is_featured);
+    setEditSaveStatus('idle');
+    setEditDevMeta({
+      isOpenSource: Boolean(tool.is_open_source),
+      pricingTier: tool.pricing_tier ?? 'freemium',
+      supportsLocalModels: Boolean(tool.supports_local_models),
+      supportsMcp: Boolean(tool.supports_mcp),
+      interfaces:
+        tool.interfaces && tool.interfaces.length > 0 ? tool.interfaces : ['web'],
+      license: tool.license ?? '',
+    });
   };
 
   const handleSyncAgents = async () => {
@@ -225,8 +254,9 @@ export function AdminPage({
 
   const handleSaveEdit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!editingTool) return;
+    if (!editingTool || savingEdit) return;
     setSavingEdit(true);
+    setEditSaveStatus('loading');
     setActionError(null);
     try {
       const updated = await adminUpdateTool(editingTool.slug, {
@@ -237,14 +267,25 @@ export function AdminPage({
         pricing_model: editPricing,
         official_url: editUrl.trim(),
         is_featured: editFeatured,
+        is_open_source: editDevMeta.isOpenSource,
+        pricing_tier: editDevMeta.pricingTier,
+        supports_local_models: editDevMeta.supportsLocalModels,
+        supports_mcp: editDevMeta.supportsMcp,
+        interfaces: editDevMeta.interfaces,
+        license: editDevMeta.license.trim() || null,
       });
       setTools((prev) =>
         prev.map((item) =>
           item.slug === editingTool.slug ? { ...item, ...updated } : item,
         ),
       );
-      setEditingTool(null);
+      setEditSaveStatus('success');
+      window.setTimeout(() => {
+        setEditingTool(null);
+        setEditSaveStatus('idle');
+      }, 550);
     } catch (err) {
+      setEditSaveStatus('error');
       setActionError(
         err instanceof Error ? err.message : 'Unable to update tool.',
       );
@@ -426,11 +467,11 @@ export function AdminPage({
 
             <button
               type="button"
-              onClick={onOpenSubmitModal}
+              onClick={() => onOpenSubmitModal()}
               className="tactile-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-[var(--accent-contrast)] hover:opacity-90"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Add Tool</span>
+              <span>Add New</span>
             </button>
 
             <button
@@ -804,21 +845,29 @@ export function AdminPage({
                 Featured tool
               </label>
 
-              <div className="flex justify-end gap-2 pt-3">
+              <DeveloperMetaFieldsInput
+                value={editDevMeta}
+                onChange={setEditDevMeta}
+                variant="theme"
+              />
+
+              <div className="flex items-center justify-end gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => setEditingTool(null)}
+                  disabled={savingEdit}
                   className="cursor-pointer rounded-xl border border-[var(--border-subtle)] px-3.5 py-2 text-xs font-medium"
                 >
                   Cancel
                 </button>
-                <button
+                <InlineAction
                   type="submit"
+                  variant="button"
+                  status={editSaveStatus}
                   disabled={savingEdit}
-                  className="cursor-pointer rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-[var(--accent-contrast)] disabled:opacity-50"
-                >
-                  {savingEdit ? 'Saving...' : 'Save Changes'}
-                </button>
+                  actionText="Save Changes"
+                  successText="Saved!"
+                />
               </div>
             </form>
           </div>

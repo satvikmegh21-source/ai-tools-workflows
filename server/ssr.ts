@@ -6,6 +6,7 @@ import {
   buildAboutSeo,
   buildAdminSeo,
   buildCategorySeo,
+  buildCompareSeo,
   buildDashboardSeo,
   buildHomeSeo,
   buildNotFoundSeo,
@@ -16,7 +17,8 @@ import {
   type InitialRouteData,
   type SeoMetadata,
 } from '../shared/seo';
-import { TOOL_CATEGORIES } from '../shared/types';
+import { TOOL_CATEGORIES, TOOL_INTERFACES, type ToolInterface } from '../shared/types';
+import { isValidSlug } from '../shared/security';
 import type { ToolDatabase } from './db';
 
 type RenderFn = (url: string, initialData: InitialRouteData) => string;
@@ -103,6 +105,16 @@ export async function resolveRouteData(
       typeParam === 'agent' || typeParam === 'tool' ? typeParam : 'all';
     const pageRaw = Number.parseInt(String(req.query.page ?? '1'), 10);
     const page = Number.isFinite(pageRaw) && pageRaw > 0 ? pageRaw : 1;
+    const isTruthy = (val: unknown) => val === '1' || val === 'true';
+    const rawIfaces =
+      typeof req.query.interface === 'string'
+        ? req.query.interface
+            .split(',')
+            .map((s) => s.trim().toLowerCase())
+            .filter((s): s is ToolInterface =>
+              (TOOL_INTERFACES as readonly string[]).includes(s),
+            )
+        : [];
 
     const toolsData = await toolDb.listTools({
       search,
@@ -112,6 +124,11 @@ export async function resolveRouteData(
       sort,
       page,
       limit: 12,
+      openSource: isTruthy(req.query.openSource),
+      freeOrByok: isTruthy(req.query.freeOrByok),
+      local: isTruthy(req.query.local),
+      mcp: isTruthy(req.query.mcp),
+      interfaces: rawIfaces,
     });
     const totalAll = toolsData.entryCounts?.all ?? toolsData.categoryCounts.All ?? toolsData.pagination.total;
     return {
@@ -121,6 +138,36 @@ export async function resolveRouteData(
       baseUrl,
       toolsData,
       seo: buildHomeSeo(baseUrl, totalAll),
+    };
+  }
+
+  if (pathname === '/compare') {
+    const rawTools =
+      typeof req.query.tools === 'string'
+        ? req.query.tools
+        : typeof req.query.compare === 'string'
+          ? req.query.compare
+          : '';
+    const slugs = Array.from(
+      new Set(
+        rawTools
+          .split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter((s) => isValidSlug(s)),
+      ),
+    ).slice(0, 4);
+    const compareTools = slugs.length > 0 ? await toolDb.getToolsBySlugs(slugs) : [];
+    return {
+      routeType: 'compare',
+      path: pathname,
+      statusCode: 200,
+      baseUrl,
+      compareTools,
+      compareSlugs: slugs,
+      seo: buildCompareSeo(
+        baseUrl,
+        compareTools.map((tool) => tool.name),
+      ),
     };
   }
 

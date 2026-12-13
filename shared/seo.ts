@@ -30,10 +30,13 @@ export interface InitialRouteData {
     | 'home'
     | 'category'
     | 'guide'
+    | 'compare'
     | 'about'
     | 'dashboard'
     | 'admin'
     | 'not-found';
+  compareTools?: ToolWithGuide[];
+  compareSlugs?: string[];
   path: string;
   statusCode: number;
   baseUrl: string;
@@ -375,6 +378,33 @@ export function buildAdminSeo(path: string = '/admin'): SeoMetadata {
     ogType: 'website',
     robots: 'noindex, nofollow',
     jsonLd: [],
+  };
+}
+
+export function buildCompareSeo(
+  baseUrl: string,
+  toolNames: string[] = [],
+): SeoMetadata {
+  const label =
+    toolNames.length >= 2 ? toolNames.slice(0, 4).join(' vs ') : 'AI Tools & Agents';
+  const title = `Compare ${label} | KoshAI Matrix`;
+  const description = clampMetaLength(
+    `Side-by-side comparison of ${label} across pricing tiers, open source licenses, local Ollama model support, MCP compatibility, and developer interfaces.`,
+    140,
+    155,
+  );
+  const breadcrumbs: BreadcrumbItem[] = [
+    { name: 'Home', path: '/' },
+    { name: 'Compare', path: '/compare' },
+  ];
+
+  return {
+    title,
+    description,
+    canonicalPath: '/compare',
+    ogType: 'website',
+    robots: 'noindex, follow',
+    jsonLd: [buildBreadcrumbJsonLd(baseUrl, breadcrumbs)],
   };
 }
 

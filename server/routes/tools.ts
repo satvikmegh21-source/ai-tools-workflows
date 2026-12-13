@@ -9,7 +9,10 @@ import {
   AGENT_CATEGORIES,
   ENTRY_TYPES,
   PRICING_MODELS,
+  PRICING_TIERS,
   TOOL_CATEGORIES,
+  TOOL_INTERFACES,
+  type ToolInterface,
 } from '../../shared/types';
 import { requireAdmin } from '../auth';
 import type { ToolDatabase } from '../db';
@@ -62,6 +65,12 @@ export const createToolSchema = z.object({
   agent_category: z.enum(AGENT_CATEGORIES).nullable().optional(),
   framework_or_stack: z.string().trim().max(80).nullable().optional(),
   stars_count: z.coerce.number().int().min(0).max(5_000_000).optional(),
+  is_open_source: z.boolean().optional(),
+  pricing_tier: z.enum(PRICING_TIERS).optional(),
+  supports_local_models: z.boolean().optional(),
+  supports_mcp: z.boolean().optional(),
+  interfaces: z.array(z.enum(TOOL_INTERFACES)).min(1).max(5).optional(),
+  license: z.string().trim().max(60).nullable().optional(),
   usage_guide: z.object({
     overview: z
       .string()
@@ -123,7 +132,46 @@ export const updateToolSchema = z.object({
   agent_category: z.enum(AGENT_CATEGORIES).nullable().optional(),
   framework_or_stack: z.string().trim().max(80).nullable().optional(),
   stars_count: z.coerce.number().int().min(0).max(5_000_000).optional(),
+  is_open_source: z.boolean().optional(),
+  pricing_tier: z.enum(PRICING_TIERS).optional(),
+  supports_local_models: z.boolean().optional(),
+  supports_mcp: z.boolean().optional(),
+  interfaces: z.array(z.enum(TOOL_INTERFACES)).min(1).max(5).optional(),
+  license: z.string().trim().max(60).nullable().optional(),
 });
+
+const optionalBooleanFlag = z.preprocess((val) => {
+  if (val === undefined || val === '' || val === 'false' || val === '0' || val === false) {
+    return undefined;
+  }
+  if (val === 'true' || val === '1' || val === true) {
+    return true;
+  }
+  return val;
+}, z.boolean().optional());
+
+const optionalInterfacesQuery = z
+  .union([z.string().max(100), z.array(z.string().max(30)).max(5)])
+  .optional()
+  .transform((val, ctx): ToolInterface[] => {
+    if (val === undefined) return [];
+    const tokens = (Array.isArray(val) ? val.join(',') : val)
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    const valid = new Set<ToolInterface>();
+    for (const token of tokens) {
+      if (!(TOOL_INTERFACES as readonly string[]).includes(token)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Invalid interface filter: ${token}`,
+        });
+        return [];
+      }
+      valid.add(token as ToolInterface);
+    }
+    return Array.from(valid);
+  });
 
 const listToolsQuerySchema = z.object({
   search: z.string().trim().max(100).optional().default(''),
@@ -156,6 +204,11 @@ const listToolsQuerySchema = z.object({
     (v) => (v === '' || v === undefined ? undefined : v),
     z.coerce.number().int().min(1).max(200).default(12),
   ),
+  openSource: optionalBooleanFlag,
+  freeOrByok: optionalBooleanFlag,
+  local: optionalBooleanFlag,
+  mcp: optionalBooleanFlag,
+  interface: optionalInterfacesQuery,
 });
 
 export function normalizeToolPayload(
@@ -169,6 +222,10 @@ export function normalizeToolPayload(
     framework_or_stack: data.framework_or_stack
       ? stripDangerousHtml(data.framework_or_stack)
       : data.framework_or_stack,
+    license:
+      typeof data.license === 'string' && data.license.trim().length > 0
+        ? stripDangerousHtml(data.license)
+        : (data.license ?? null),
     usage_guide: {
       ...data.usage_guide,
       overview: stripDangerousHtml(data.usage_guide.overview),
@@ -208,6 +265,11 @@ export function normalizeUpdateToolPayload(
     ...(data.framework_or_stack
       ? { framework_or_stack: stripDangerousHtml(data.framework_or_stack) }
       : {}),
+    ...(typeof data.license === 'string'
+      ? { license: stripDangerousHtml(data.license) || null }
+      : data.license === null
+        ? { license: null }
+        : {}),
   };
 }
 
@@ -242,12 +304,52 @@ export function createToolsRouter(toolDb: ToolDatabase): Router {
         return;
       }
 
-      const result = await toolDb.listTools(parsed.data);
+      const { interface: interfaces, ...rest } = parsed.data;
+      const result = await toolDb.listTools({
+        ...rest,
+        interfaces,
+      });
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.status(200).json({
         ok: true,
         ...result,
       });
+    }),
+  );
+
+  router.get(
+    '/compare',
+    asyncHandler(async (req, res) => {
+      const rawParam =
+        typeof req.query.tools === 'string'
+          ? req.query.tools
+          : typeof req.query.slugs === 'string'
+            ? req.query.slugs
+            : '';
+
+      const rawSlugs = rawParam
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+
+      if (rawSlugs.length === 0) {
+        res.status(200).json({ ok: true, tools: [] });
+        return;
+      }
+
+      if (rawSlugs.some((slug) => !isValidSlug(slug))) {
+        res.status(400).json({
+          ok: false,
+          error: 'Invalid tool slug in comparison query',
+          code: 'INVALID_QUERY',
+        });
+        return;
+      }
+
+      const uniqueSlugs = Array.from(new Set(rawSlugs)).slice(0, 4);
+      const tools = await toolDb.getToolsBySlugs(uniqueSlugs);
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.status(200).json({ ok: true, tools });
     }),
   );
 
@@ -405,8 +507,10 @@ export function createAgentsRouter(toolDb: ToolDatabase): Router {
         return;
       }
 
+      const { interface: interfaces, ...rest } = parsed.data;
       const result = await toolDb.listTools({
-        ...parsed.data,
+        ...rest,
+        interfaces,
         entryType: 'agent',
       });
       res.setHeader('Content-Type', 'application/json; charset=utf-8');

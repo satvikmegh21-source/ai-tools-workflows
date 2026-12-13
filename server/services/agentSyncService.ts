@@ -8,6 +8,7 @@ import {
   type GuideStep,
   type PricingModel,
 } from '../../shared/types';
+import { inferDeveloperMetadata } from '../../shared/developerMeta';
 import {
   normalizeDedupUrl,
   sanitizeHttpUrl,
@@ -37,6 +38,7 @@ export interface RawFetchedAgent {
   frameworkOrStack?: string | null;
   starsCount?: number;
   pricingModel?: PricingModel;
+  license?: string | null;
 }
 
 export interface AgentSyncOptions {
@@ -226,23 +228,33 @@ function buildStarterHowToUse(
       ];
 
   const promptByCategory: Record<AgentCategory, string> = {
-    Coding: `Inspect this repository, propose a minimal fix with tests for [issue], and stop for review before pushing changes.`,
-    'Browser & Computer Use': `Navigate to [target_url], extract [fields] into structured JSON, and report any login or anti-bot gates cleanly.`,
-    'Multi-Agent Orchestration': `Coordinate a planner, executor, and verifier agent to break down [goal] into verifiable milestones.`,
-    'Research & Search': `Gather primary sources on [topic], compare conflicting findings, and output a cited brief with direct links.`,
-    'Personal Assistant': `Triage my pending [tasks/messages] for today, draft concise replies, and flag high-priority items.`,
-    'Workflow Automation': `Watch [trigger_event], validate incoming payload schema, and execute [downstream_action] with error retries.`,
+    Coding: `Inspect {{TARGET_REPO}}, propose a minimal fix with tests for {{ISSUE_OR_GOAL}}, and stop for review before pushing changes.`,
+    'Browser & Computer Use': `Navigate to {{TARGET_URL}}, extract {{TARGET_FIELDS}} into structured JSON, and report any login or anti-bot gates cleanly.`,
+    'Multi-Agent Orchestration': `Coordinate a planner, executor, and verifier agent to break down {{GOAL}} into verifiable milestones.`,
+    'Research & Search': `Gather primary sources on {{TOPIC}}, compare conflicting findings, and output a cited brief with direct links.`,
+    'Personal Assistant': `Triage my pending {{TASK_SOURCE}} items for today, draft concise replies, and flag high-priority actions.`,
+    'Workflow Automation': `Watch {{TRIGGER_EVENT}}, validate incoming payload schema, and execute {{DOWNSTREAM_ACTION}} with error retries.`,
   };
+
+  const starterPrompts = [
+    {
+      label: `${agentCategory} Starter Goal`,
+      prompt_text: promptByCategory[agentCategory],
+    },
+    ...(repoUrl
+      ? [
+          {
+            label: 'Quickstart Setup (Bash)',
+            prompt_text: `git clone ${repoUrl} {{LOCAL_DIR}}\ncd {{LOCAL_DIR}}\n# Configure provider key or local Ollama endpoint before running\nexport LLM_MODEL="{{MODEL_NAME}}"`,
+          },
+        ]
+      : []),
+  ];
 
   return {
     overview: `${name} is an indexed ${agentCategory} AI agent (${stack}). Review its repository or official documentation, start with tightly scoped permissions, and validate each workflow step.`,
     steps,
-    starter_prompts: [
-      {
-        label: `${agentCategory} Starter Goal`,
-        prompt_text: promptByCategory[agentCategory],
-      },
-    ],
+    starter_prompts: starterPrompts,
     best_practices: [
       'Always constrain file, shell, and network tool permissions when testing autonomous agents.',
       'Set explicit max-step or token budgets to prevent runaway retry loops.',
@@ -285,6 +297,17 @@ export function parseGitHubSearchAgents(json: unknown): RawFetchedAgent[] {
     const topics = Array.isArray(repo.topics)
       ? repo.topics.filter((t): t is string => typeof t === 'string')
       : [];
+    const rawLicense =
+      repo.license && typeof repo.license === 'object'
+        ? ((repo.license as Record<string, unknown>).spdx_id ??
+            (repo.license as Record<string, unknown>).name)
+        : null;
+    const license =
+      typeof rawLicense === 'string' &&
+      rawLicense !== 'NOASSERTION' &&
+      rawLicense.trim().length > 0
+        ? rawLicense.trim()
+        : null;
 
     if (!rawName || !repoUrl) continue;
 
@@ -305,6 +328,7 @@ export function parseGitHubSearchAgents(json: unknown): RawFetchedAgent[] {
       frameworkOrStack: stackTokens.join(' · ') || 'GitHub Open Source',
       starsCount: Number.isFinite(stars) ? stars : 0,
       pricingModel: 'Open Source',
+      license,
     });
   }
 
@@ -501,6 +525,19 @@ function normalizeCandidateAgent(raw: RawFetchedAgent): UpsertAgentInput | null 
   const stack = inferFrameworkOrStack(raw);
   const pricingModel: PricingModel =
     raw.pricingModel ?? (safeRepo ? 'Open Source' : 'Freemium');
+  const devMeta = inferDeveloperMetadata({
+    slug,
+    name,
+    tagline,
+    description,
+    pricing_model: pricingModel,
+    entry_type: 'agent',
+    repo_url: safeRepo,
+    framework_or_stack: stack,
+    category,
+    agent_category: agentCategory,
+    license: raw.license ?? null,
+  });
 
   return {
     slug,
@@ -515,6 +552,12 @@ function normalizeCandidateAgent(raw: RawFetchedAgent): UpsertAgentInput | null 
     logo_url: null,
     framework_or_stack: stack,
     stars_count: Math.max(0, Math.floor(raw.starsCount ?? 0)),
+    is_open_source: devMeta.is_open_source,
+    pricing_tier: devMeta.pricing_tier,
+    supports_local_models: devMeta.supports_local_models,
+    supports_mcp: devMeta.supports_mcp,
+    interfaces: devMeta.interfaces,
+    license: devMeta.license,
     usage_guide: buildStarterHowToUse(
       name,
       agentCategory,
@@ -568,6 +611,17 @@ export function deduplicateFetchedAgents(
         official_url: mergedWeb,
         description: mergedDesc,
         framework_or_stack: mergedStack,
+        is_open_source: prev.is_open_source || normalized.is_open_source,
+        supports_local_models:
+          prev.supports_local_models || normalized.supports_local_models,
+        supports_mcp: prev.supports_mcp || normalized.supports_mcp,
+        interfaces: Array.from(
+          new Set([...prev.interfaces, ...normalized.interfaces]),
+        ),
+        license:
+          prev.license && prev.license !== 'Open Source'
+            ? prev.license
+            : normalized.license,
       });
       if (repoKey) urlToKey.set(repoKey, existingKey);
       if (webKey) urlToKey.set(webKey, existingKey);

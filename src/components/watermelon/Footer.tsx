@@ -6,9 +6,10 @@ import { TOOL_CATEGORIES } from '@shared/types';
 import { subscribeDigest } from '@/api/client';
 import { cn } from '@/lib/utils';
 import { MorphingButton } from '@/components/watermelon/MorphingButton';
+import type { AddNewEntityKind } from '@/components/watermelon/create-new-disclosure';
 
 interface FooterProps {
-  onOpenSubmitModal?: () => void;
+  onOpenSubmitModal?: (preset?: AddNewEntityKind) => void;
   totalTools?: number;
 }
 
@@ -102,10 +103,10 @@ export function Footer({ onOpenSubmitModal, totalTools = 0 }: FooterProps) {
               {onOpenSubmitModal && (
                 <button
                   type="button"
-                  onClick={onOpenSubmitModal}
+                  onClick={() => onOpenSubmitModal()}
                   className="tactile-press inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
                 >
-                  <span>Submit Tool</span>
+                  <span>Add New</span>
                   <ArrowUpRight className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
                 </button>
               )}

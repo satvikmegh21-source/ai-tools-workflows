@@ -11,9 +11,13 @@ import type { InitialRouteData } from '@shared/seo';
 import type { AdminAuthState, ToolWithGuide } from '@shared/types';
 import { fetchAdminSession, logoutAdmin } from '@/api/client';
 import { ThemeProvider } from '@/context/ThemeProvider';
+import { CompareProvider } from '@/context/CompareContext';
 import { WorkspaceProvider, useWorkspace } from '@/context/WorkspaceContext';
+import { ComparisonTray } from '@/components/ComparisonTray';
+import type { AddNewEntityKind } from '@/components/watermelon/create-new-disclosure';
 import { AboutPage } from '@/pages/AboutPage';
 import { CategoryPage } from '@/pages/CategoryPage';
+import { ComparePage } from '@/pages/ComparePage';
 import { DirectoryPage } from '@/pages/DirectoryPage';
 import { GuideDetailPage } from '@/pages/GuideDetailPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -49,6 +53,7 @@ export function AppShell({ initialData }: { initialData?: InitialRouteData }) {
   });
   const [authLoaded, setAuthLoaded] = useState(false);
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
+  const [submitPreset, setSubmitPreset] = useState<AddNewEntityKind | null>(null);
   const [submissionNotice, setSubmissionNotice] = useState<string | null>(null);
   const [refreshSignal, setRefreshSignal] = useState(0);
   // Deterministic initial Set for SSR/client hydration parity; synced from localStorage on mount.
@@ -88,7 +93,8 @@ export function AppShell({ initialData }: { initialData?: InitialRouteData }) {
     });
   };
 
-  const handleOpenSubmitModal = () => {
+  const handleOpenSubmitModal = (preset?: AddNewEntityKind) => {
+    setSubmitPreset(preset ?? null);
     setSubmitModalOpen(true);
   };
 
@@ -115,7 +121,7 @@ export function AppShell({ initialData }: { initialData?: InitialRouteData }) {
   };
 
   return (
-    <>
+    <CompareProvider>
       {submissionNotice && (
         <div
           role="status"
@@ -156,6 +162,15 @@ export function AppShell({ initialData }: { initialData?: InitialRouteData }) {
               onOpenSubmitModal={handleOpenSubmitModal}
               upvotedSlugs={upvotedSlugs}
               onRecordUpvote={handleRecordUpvote}
+              initialData={initialData}
+            />
+          }
+        />
+        <Route
+          path="/compare"
+          element={
+            <ComparePage
+              onOpenSubmitModal={handleOpenSubmitModal}
               initialData={initialData}
             />
           }
@@ -241,7 +256,11 @@ export function AppShell({ initialData }: { initialData?: InitialRouteData }) {
           <LazySubmitToolModal
             isOpen={submitModalOpen}
             isAdmin={auth.isAdmin}
-            onClose={() => setSubmitModalOpen(false)}
+            initialPreset={submitPreset}
+            onClose={() => {
+              setSubmitModalOpen(false);
+              setSubmitPreset(null);
+            }}
             onSuccess={handleToolCreated}
           />
         </Suspense>
@@ -257,7 +276,9 @@ export function AppShell({ initialData }: { initialData?: InitialRouteData }) {
           />
         </Suspense>
       )}
-    </>
+
+      <ComparisonTray />
+    </CompareProvider>
   );
 }
 

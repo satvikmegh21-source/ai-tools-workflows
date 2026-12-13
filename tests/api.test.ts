@@ -20,6 +20,12 @@ import {
   safeParseJsonPayload,
   syncAgentsFromFreeRegistries,
 } from '../server/services/agentSyncService';
+import { scoreAgentsForPreferences } from '../src/components/AgentMatcherModal';
+import {
+  extractTemplateVariables,
+  inferCopyBlockType,
+  interpolateTemplateVariables,
+} from '../src/components/watermelon/CopyBlock';
 import {
   ApiClientError,
   normalizeToolsListResponse,
@@ -1181,5 +1187,139 @@ Multi-agent
       5,
     );
     assert.equal(localCfg.ssl, undefined);
+  });
+
+  it('filters by developer constraints (openSource, freeOrByok, local, mcp, interface) and serves /api/tools/compare', async () => {
+    const openLocalRes = await fetch(
+      `${baseUrl}/api/tools?openSource=1&local=true&interface=cli`,
+    );
+    assert.equal(openLocalRes.status, 200);
+    const openLocalBody = await openLocalRes.json();
+    assert.equal(openLocalBody.ok, true);
+    assert.ok(openLocalBody.tools.length >= 2);
+    for (const tool of openLocalBody.tools) {
+      assert.equal(tool.is_open_source, true);
+      assert.equal(tool.supports_local_models, true);
+      assert.ok(Array.isArray(tool.interfaces) && tool.interfaces.includes('cli'));
+    }
+
+    const mcpRes = await fetch(`${baseUrl}/api/tools?mcp=1&interface=ide,cli`);
+    assert.equal(mcpRes.status, 200);
+    const mcpBody = await mcpRes.json();
+    assert.ok(mcpBody.tools.some((t: { slug: string }) => t.slug === 'cursor'));
+    for (const tool of mcpBody.tools) {
+      assert.equal(tool.supports_mcp, true);
+      assert.ok(
+        tool.interfaces.includes('ide') || tool.interfaces.includes('cli'),
+      );
+    }
+
+    const byokRes = await fetch(`${baseUrl}/api/tools?freeOrByok=1`);
+    assert.equal(byokRes.status, 200);
+    const byokBody = await byokRes.json();
+    assert.ok(byokBody.tools.length >= 3);
+    for (const tool of byokBody.tools) {
+      assert.ok(tool.pricing_tier === 'free' || tool.pricing_tier === 'byok');
+    }
+
+    const compareRes = await fetch(
+      `${baseUrl}/api/tools/compare?tools=cursor,claude-sonnet,n8n`,
+    );
+    assert.equal(compareRes.status, 200);
+    const compareBody = await compareRes.json();
+    assert.equal(compareBody.ok, true);
+    assert.equal(compareBody.tools.length, 3);
+    assert.deepEqual(
+      compareBody.tools.map((t: { slug: string }) => t.slug),
+      ['cursor', 'claude-sonnet', 'n8n'],
+    );
+    assert.ok(Array.isArray(compareBody.tools[0].usage_guide.steps));
+  });
+
+  it('extracts and interpolates {{VARIABLE}} templates cleanly for CopyBlock', () => {
+    const template =
+      'git clone {{REPO_URL}} && cd {{REPO_DIR}} && open {{REPO_URL}}';
+    assert.deepEqual(extractTemplateVariables(template), [
+      'REPO_URL',
+      'REPO_DIR',
+    ]);
+    assert.equal(
+      interpolateTemplateVariables(template, {
+        REPO_URL: 'https://github.com/org/app',
+      }),
+      'git clone https://github.com/org/app && cd {{REPO_DIR}} && open https://github.com/org/app',
+    );
+    assert.equal(
+      inferCopyBlockType('{\n  "mcpServers": {}\n}', 'MCP Config'),
+      'JSON / MCP CONFIG',
+    );
+    assert.equal(
+      inferCopyBlockType('docker run -it n8nio/n8n', 'Docker Quickstart'),
+      'BASH',
+    );
+    assert.equal(inferCopyBlockType('Summarize {{DOC}}', 'Review'), 'PROMPT');
+  });
+
+  it('scores and ranks AI agents accurately against Discover Agents preferences', () => {
+    const scored = scoreAgentsForPreferences(
+      [
+        {
+          id: '1',
+          slug: 'cloud-helper',
+          name: 'Cloud Helper',
+          tagline: 'Paid browser assistant',
+          description: 'Cloud only helper.',
+          category: 'Productivity',
+          pricing_model: 'Paid',
+          official_url: 'https://cloud.example.com',
+          logo_url: null,
+          is_featured: false,
+          upvotes_count: 10,
+          created_at: '2026-01-01T00:00:00.000Z',
+          entry_type: 'agent',
+          agent_category: 'Personal Assistant',
+          is_open_source: false,
+          pricing_tier: 'paid',
+          supports_local_models: false,
+          supports_mcp: false,
+          interfaces: ['web'],
+        },
+        {
+          id: '2',
+          slug: 'local-cli-coder',
+          name: 'Local CLI Coder',
+          tagline: 'Open source MCP CLI coding agent',
+          description: 'Runs locally with Ollama.',
+          category: 'Coding & Dev',
+          pricing_model: 'Open Source',
+          official_url: 'https://github.com/org/local-cli-coder',
+          logo_url: null,
+          is_featured: true,
+          upvotes_count: 50,
+          created_at: '2026-01-01T00:00:00.000Z',
+          entry_type: 'agent',
+          agent_category: 'Coding',
+          is_open_source: true,
+          pricing_tier: 'free',
+          supports_local_models: true,
+          supports_mcp: true,
+          interfaces: ['cli', 'api'],
+          stars_count: 15000,
+        },
+      ],
+      {
+        pricing: 'free_os',
+        source: 'open_local',
+        environment: 'cli',
+        capability: 'mcp_autonomous',
+      },
+    );
+
+    assert.equal(scored[0].agent.slug, 'local-cli-coder');
+    assert.ok(scored[0].score > scored[1].score);
+    assert.ok(scored[0].reasons.includes('Open Source'));
+    assert.ok(scored[0].reasons.includes('Local / Ollama'));
+    assert.ok(scored[0].reasons.includes('CLI'));
+    assert.ok(scored[0].reasons.includes('MCP Support'));
   });
 });

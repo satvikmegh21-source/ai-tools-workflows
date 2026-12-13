@@ -4,8 +4,10 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bot,
+  Check,
   ChevronDown,
   GitBranch,
+  Scale,
   Sparkles,
   Star,
 } from 'lucide-react';
@@ -17,6 +19,7 @@ import {
   LandingUpvoteButton,
 } from '@/components/watermelon/LandingMotion';
 import { ShimmerButton } from '@/components/watermelon/ShimmerButton';
+import { useOptionalCompare } from '@/context/CompareContext';
 import { ToolMonogram } from './ToolMonogram';
 
 interface ToolCardProps {
@@ -58,6 +61,8 @@ export function ToolCard({
   const rafRef = useRef<number | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [agentsExpanded, setAgentsExpanded] = useState(false);
+  const compareCtx = useOptionalCompare();
+  const isComparing = compareCtx ? compareCtx.isSelected(tool.slug) : false;
 
   const [sheen, setSheen] = useState({
     x: 50,
@@ -286,16 +291,16 @@ export function ToolCard({
         </div>
 
         <div
-          className={`relative z-10 flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4 ${
+          className={`relative z-10 flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border-subtle)] pt-4 ${
             compact ? 'mt-4' : 'mt-6'
           }`}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <a
               href={sanitizeHttpUrl(tool.official_url) ?? '#'}
               target="_blank"
               rel="noopener noreferrer"
-              className="group/ext tactile-press inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-page)] px-3.5 py-2 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]"
+              className="group/ext tactile-press inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-page)] px-3 py-2 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]"
             >
               <span>
                 {tool.entry_type === 'agent' ? 'Visit Agent' : 'Visit Tool'}
@@ -320,6 +325,31 @@ export function ToolCard({
                   <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               )}
+
+            {compareCtx && (
+              <button
+                type="button"
+                aria-pressed={isComparing}
+                onClick={() => compareCtx.toggleCompare(tool)}
+                title={
+                  isComparing
+                    ? `Remove ${tool.name} from comparison`
+                    : `Add ${tool.name} to comparison`
+                }
+                className={`tactile-press inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors ${
+                  isComparing
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--surface-page)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {isComparing ? (
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{isComparing ? 'Added' : 'Compare'}</span>
+              </button>
+            )}
           </div>
 
           <Link to={`/guide/${tool.slug}`} className="group/int">

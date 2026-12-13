@@ -8,16 +8,23 @@ import type {
   EntryType,
   GuideStep,
   PricingModel,
+  PricingTier,
   SortOption,
   StarterPrompt,
   Tool,
   ToolAgent,
   ToolCategory,
+  ToolInterface,
   ToolStatus,
   ToolWithGuide,
   UpdateToolPayload,
   UsageGuide,
 } from '../shared/types';
+import {
+  inferDeveloperMetadata,
+  normalizePricingTier,
+  normalizeToolInterfaces,
+} from '../shared/developerMeta';
 import { normalizeDedupUrl } from '../shared/security';
 import { SEED_TOOLS } from './seedData';
 
@@ -151,6 +158,12 @@ export interface UpsertAgentInput {
   logo_url?: string | null;
   framework_or_stack: string | null;
   stars_count: number;
+  is_open_source: boolean;
+  pricing_tier: PricingTier;
+  supports_local_models: boolean;
+  supports_mcp: boolean;
+  interfaces: ToolInterface[];
+  license: string | null;
   usage_guide: CreateToolPayload['usage_guide'];
 }
 
@@ -171,6 +184,11 @@ export interface ToolDatabase {
     sort?: SortOption;
     page?: number;
     limit?: number;
+    openSource?: boolean;
+    freeOrByok?: boolean;
+    local?: boolean;
+    mcp?: boolean;
+    interfaces?: ToolInterface[];
   }): Promise<{
     tools: Tool[];
     items?: Tool[];
@@ -193,6 +211,7 @@ export interface ToolDatabase {
   listAdminTools(): Promise<Tool[]>;
   getToolBySlug(slug: string): Promise<ToolWithGuide | null>;
   getToolBySlugAnyStatus(slug: string): Promise<ToolWithGuide | null>;
+  getToolsBySlugs(slugs: string[]): Promise<ToolWithGuide[]>;
   getRelatedTools(
     category: ToolCategory,
     excludeSlug: string,
@@ -238,6 +257,12 @@ interface RawToolRow {
   agent_category?: string | null;
   framework_or_stack?: string | null;
   stars_count?: number | string | null;
+  is_open_source?: number | boolean | null;
+  pricing_tier?: string | null;
+  supports_local_models?: number | boolean | null;
+  supports_mcp?: number | boolean | null;
+  interfaces?: string | string[] | null;
+  license?: string | null;
   agents_json?: string | ToolAgent[] | null;
 }
 
@@ -255,6 +280,12 @@ interface ExistingDedupRow {
   agent_category: string | null;
   framework_or_stack: string | null;
   stars_count: number | string | null;
+  is_open_source?: number | boolean | null;
+  pricing_tier?: string | null;
+  supports_local_models?: number | boolean | null;
+  supports_mcp?: number | boolean | null;
+  interfaces?: string | string[] | null;
+  license?: string | null;
 }
 
 interface RawGuideRow {
@@ -291,6 +322,8 @@ function normalizeCreatedAt(value: string | Date | null | undefined): string {
 }
 
 function mapToolRow(row: RawToolRow): Tool {
+  const pricingModel = (row.pricing_model || 'Freemium') as PricingModel;
+  const interfaces = normalizeToolInterfaces(row.interfaces);
   return {
     id: String(row.id),
     slug: String(row.slug ?? ''),
@@ -298,7 +331,7 @@ function mapToolRow(row: RawToolRow): Tool {
     tagline: String(row.tagline ?? ''),
     description: String(row.description ?? ''),
     category: (row.category || 'Productivity') as ToolCategory,
-    pricing_model: (row.pricing_model || 'Freemium') as PricingModel,
+    pricing_model: pricingModel,
     official_url: String(row.official_url ?? ''),
     logo_url: row.logo_url ?? null,
     is_featured: Boolean(row.is_featured),
@@ -310,6 +343,16 @@ function mapToolRow(row: RawToolRow): Tool {
     agent_category: (row.agent_category as AgentCategory | null) ?? null,
     framework_or_stack: row.framework_or_stack ?? null,
     stars_count: Number(row.stars_count ?? 0),
+    is_open_source: Boolean(row.is_open_source),
+    pricing_tier: normalizePricingTier(
+      row.pricing_tier,
+      pricingModel,
+      Boolean(row.repo_url),
+    ),
+    supports_local_models: Boolean(row.supports_local_models),
+    supports_mcp: Boolean(row.supports_mcp),
+    interfaces: interfaces.length > 0 ? interfaces : ['web'],
+    license: row.license ?? null,
     agents:
       row.agents_json !== undefined ? parseAgents(row.agents_json) : undefined,
   };
@@ -349,6 +392,8 @@ function agentDiffersFromRow(
   existing: ExistingDedupRow,
   incoming: UpsertAgentInput,
 ): boolean {
+  const existingIfaces = normalizeToolInterfaces(existing.interfaces).join(',');
+  const incomingIfaces = normalizeToolInterfaces(incoming.interfaces).join(',');
   return (
     existing.name !== incoming.name.trim() ||
     existing.tagline !== incoming.tagline.trim() ||
@@ -360,7 +405,14 @@ function agentDiffersFromRow(
     (existing.agent_category ?? null) !== incoming.agent_category ||
     (existing.framework_or_stack ?? null) !==
       (incoming.framework_or_stack ?? null) ||
-    Number(existing.stars_count ?? 0) !== Number(incoming.stars_count ?? 0)
+    Number(existing.stars_count ?? 0) !== Number(incoming.stars_count ?? 0) ||
+    Boolean(existing.is_open_source) !== Boolean(incoming.is_open_source) ||
+    (existing.pricing_tier ?? 'freemium') !== incoming.pricing_tier ||
+    Boolean(existing.supports_local_models) !==
+      Boolean(incoming.supports_local_models) ||
+    Boolean(existing.supports_mcp) !== Boolean(incoming.supports_mcp) ||
+    existingIfaces !== incomingIfaces ||
+    (existing.license ?? null) !== (incoming.license ?? null)
   );
 }
 
@@ -560,7 +612,13 @@ const POSTGRES_SCHEMA_SQL = `
     repo_url TEXT,
     agent_category TEXT,
     framework_or_stack TEXT,
-    stars_count INTEGER NOT NULL DEFAULT 0
+    stars_count INTEGER NOT NULL DEFAULT 0,
+    is_open_source BOOLEAN NOT NULL DEFAULT FALSE,
+    pricing_tier TEXT NOT NULL DEFAULT 'freemium',
+    supports_local_models BOOLEAN NOT NULL DEFAULT FALSE,
+    supports_mcp BOOLEAN NOT NULL DEFAULT FALSE,
+    interfaces JSONB NOT NULL DEFAULT '["web"]'::jsonb,
+    license TEXT
   );
 
   ALTER TABLE tools ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'approved';
@@ -569,9 +627,20 @@ const POSTGRES_SCHEMA_SQL = `
   ALTER TABLE tools ADD COLUMN IF NOT EXISTS agent_category TEXT;
   ALTER TABLE tools ADD COLUMN IF NOT EXISTS framework_or_stack TEXT;
   ALTER TABLE tools ADD COLUMN IF NOT EXISTS stars_count INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE tools ADD COLUMN IF NOT EXISTS is_open_source BOOLEAN NOT NULL DEFAULT FALSE;
+  ALTER TABLE tools ADD COLUMN IF NOT EXISTS pricing_tier TEXT NOT NULL DEFAULT 'freemium';
+  ALTER TABLE tools ADD COLUMN IF NOT EXISTS supports_local_models BOOLEAN NOT NULL DEFAULT FALSE;
+  ALTER TABLE tools ADD COLUMN IF NOT EXISTS supports_mcp BOOLEAN NOT NULL DEFAULT FALSE;
+  ALTER TABLE tools ADD COLUMN IF NOT EXISTS interfaces JSONB NOT NULL DEFAULT '["web"]'::jsonb;
+  ALTER TABLE tools ADD COLUMN IF NOT EXISTS license TEXT;
   CREATE INDEX IF NOT EXISTS idx_tools_status ON tools(status);
   CREATE INDEX IF NOT EXISTS idx_tools_entry_type ON tools(entry_type);
   CREATE INDEX IF NOT EXISTS idx_tools_agent_category ON tools(agent_category);
+  CREATE INDEX IF NOT EXISTS idx_tools_open_source ON tools(is_open_source);
+  CREATE INDEX IF NOT EXISTS idx_tools_pricing_tier ON tools(pricing_tier);
+  CREATE INDEX IF NOT EXISTS idx_tools_local_models ON tools(supports_local_models);
+  CREATE INDEX IF NOT EXISTS idx_tools_mcp ON tools(supports_mcp);
+  CREATE INDEX IF NOT EXISTS idx_tools_interfaces ON tools USING GIN (interfaces);
 
   CREATE UNIQUE INDEX IF NOT EXISTS idx_tools_slug ON tools(slug);
   CREATE INDEX IF NOT EXISTS idx_tools_category ON tools(category);
@@ -682,12 +751,80 @@ async function ensurePostgresSchema(
   await pool.query(POSTGRES_SCHEMA_SQL);
 }
 
+async function backfillPostgresDeveloperMetadata(
+  client: PoolClient,
+): Promise<void> {
+  for (const seed of SEED_TOOLS) {
+    const hasTemplateVars = seed.usage_guide.starter_prompts.some((p) =>
+      p.prompt_text.includes('{{'),
+    );
+    if (!hasTemplateVars) continue;
+    await client.query(
+      `UPDATE usage_guides
+       SET starter_prompts = $1::jsonb
+       WHERE guide_slug = $2
+         AND starter_prompts::text NOT LIKE '%{{%'`,
+      [JSON.stringify(seed.usage_guide.starter_prompts), seed.slug],
+    );
+  }
+
+  const rowsRes = await client.query<RawToolRow>(
+    `SELECT id, slug, name, tagline, description, category, pricing_model,
+            repo_url, entry_type, agent_category, framework_or_stack
+     FROM tools
+     WHERE license IS NULL`,
+  );
+  if (rowsRes.rows.length === 0) return;
+
+  await client.query('BEGIN');
+  try {
+    for (const row of rowsRes.rows) {
+      const meta = inferDeveloperMetadata({
+        slug: row.slug,
+        name: row.name,
+        tagline: row.tagline,
+        description: row.description,
+        pricing_model: (row.pricing_model || 'Freemium') as PricingModel,
+        entry_type: row.entry_type === 'agent' ? 'agent' : 'tool',
+        repo_url: row.repo_url ?? null,
+        framework_or_stack: row.framework_or_stack ?? null,
+        category: row.category,
+        agent_category: row.agent_category ?? null,
+      });
+      await client.query(
+        `UPDATE tools
+         SET is_open_source = $1,
+             pricing_tier = $2,
+             supports_local_models = $3,
+             supports_mcp = $4,
+             interfaces = $5::jsonb,
+             license = $6
+         WHERE id = $7`,
+        [
+          meta.is_open_source,
+          meta.pricing_tier,
+          meta.supports_local_models,
+          meta.supports_mcp,
+          JSON.stringify(meta.interfaces),
+          meta.license,
+          row.id,
+        ],
+      );
+    }
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  }
+}
+
 async function seedPostgresIfEmpty(client: PoolClient): Promise<void> {
   const countRes = await client.query<{ total: string }>(
     'SELECT COUNT(*)::text AS total FROM tools',
   );
   const existingCount = Number(countRes.rows[0]?.total ?? '0');
   if (existingCount > 0) {
+    await backfillPostgresDeveloperMetadata(client);
     return;
   }
 
@@ -696,11 +833,21 @@ async function seedPostgresIfEmpty(client: PoolClient): Promise<void> {
     for (const seed of SEED_TOOLS) {
       const toolId = randomUUID();
       const guideId = randomUUID();
+      const devMeta = inferDeveloperMetadata({
+        slug: seed.slug,
+        name: seed.name,
+        tagline: seed.tagline,
+        description: seed.description,
+        pricing_model: seed.pricing_model,
+        entry_type: 'tool',
+        category: seed.category,
+      });
       await client.query(
         `INSERT INTO tools (
           id, slug, name, tagline, description, category, pricing_model,
-          official_url, logo_url, is_featured, upvotes_count, created_at, status, entry_type
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'approved', 'tool')
+          official_url, logo_url, is_featured, upvotes_count, created_at, status, entry_type,
+          is_open_source, pricing_tier, supports_local_models, supports_mcp, interfaces, license
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'approved', 'tool', $13, $14, $15, $16, $17::jsonb, $18)
         ON CONFLICT (slug) DO NOTHING`,
         [
           toolId,
@@ -715,6 +862,12 @@ async function seedPostgresIfEmpty(client: PoolClient): Promise<void> {
           Boolean(seed.is_featured),
           seed.upvotes_count,
           seed.created_at,
+          devMeta.is_open_source,
+          devMeta.pricing_tier,
+          devMeta.supports_local_models,
+          devMeta.supports_mcp,
+          JSON.stringify(devMeta.interfaces),
+          devMeta.license,
         ],
       );
 
@@ -904,13 +1057,18 @@ async function createPostgresToolDatabase(
       sort = 'popular',
       page = 1,
       limit = 12,
+      openSource,
+      freeOrByok,
+      local,
+      mcp,
+      interfaces = [],
     }) {
       const safePage = Math.max(1, Math.floor(page));
       const safeLimit = Math.min(200, Math.max(1, Math.floor(limit)));
       const offset = (safePage - 1) * safeLimit;
 
       const whereClauses: string[] = ["t.status = 'approved'"];
-      const bindings: Array<string | number> = [];
+      const bindings: Array<string | number | boolean | string[]> = [];
 
       if (entryType === 'tool' || entryType === 'agent') {
         const idx = bindings.length + 1;
@@ -942,6 +1100,24 @@ async function createPostgresToolDatabase(
         const idx = bindings.length + 1;
         whereClauses.push(`t.pricing_model = $${idx}`);
         bindings.push(pricing);
+      }
+
+      if (openSource) {
+        whereClauses.push('t.is_open_source = TRUE');
+      }
+      if (freeOrByok) {
+        whereClauses.push("t.pricing_tier IN ('free', 'byok')");
+      }
+      if (local) {
+        whereClauses.push('t.supports_local_models = TRUE');
+      }
+      if (mcp) {
+        whereClauses.push('t.supports_mcp = TRUE');
+      }
+      if (interfaces.length > 0) {
+        const idx = bindings.length + 1;
+        whereClauses.push(`t.interfaces ?| $${idx}::text[]`);
+        bindings.push(interfaces);
       }
 
       const whereSql =
@@ -1082,6 +1258,45 @@ async function createPostgresToolDatabase(
       };
     },
 
+    async getToolsBySlugs(slugs: string[]): Promise<ToolWithGuide[]> {
+      const uniqueSlugs = Array.from(
+        new Set(slugs.map((s) => s.trim().toLowerCase()).filter(Boolean)),
+      ).slice(0, 8);
+      if (uniqueSlugs.length === 0) return [];
+
+      const toolsRes = await pool.query<RawToolRow>(
+        "SELECT * FROM tools WHERE status = 'approved' AND slug = ANY($1::text[])",
+        [uniqueSlugs],
+      );
+      if (toolsRes.rows.length === 0) return [];
+
+      const toolIds = toolsRes.rows.map((r) => r.id);
+      const guidesRes = await pool.query<RawGuideRow>(
+        'SELECT * FROM usage_guides WHERE tool_id = ANY($1::text[])',
+        [toolIds],
+      );
+      const guideByToolId = new Map<string, UsageGuide>();
+      for (const row of guidesRes.rows) {
+        guideByToolId.set(row.tool_id, mapGuideRow(row));
+      }
+
+      const bySlug = new Map<string, ToolWithGuide>();
+      for (const toolRow of toolsRes.rows) {
+        const guide = guideByToolId.get(toolRow.id);
+        if (!guide) continue;
+        const mapped = mapToolRow(toolRow);
+        bySlug.set(mapped.slug.toLowerCase(), {
+          ...mapped,
+          agents: guide.agents,
+          usage_guide: guide,
+        });
+      }
+
+      return uniqueSlugs
+        .map((s) => bySlug.get(s))
+        .filter((item): item is ToolWithGuide => Boolean(item));
+    },
+
     async getRelatedTools(
       category: ToolCategory,
       excludeSlug: string,
@@ -1153,6 +1368,25 @@ async function createPostgresToolDatabase(
         instruction: step.instruction.trim(),
       }));
 
+      const devMeta = inferDeveloperMetadata({
+        slug: uniqueSlug,
+        name: payload.name,
+        tagline: payload.tagline,
+        description: payload.description,
+        pricing_model: payload.pricing_model,
+        entry_type: payload.entry_type === 'agent' ? 'agent' : 'tool',
+        repo_url: payload.repo_url ?? null,
+        framework_or_stack: payload.framework_or_stack ?? null,
+        category: payload.category,
+        agent_category: payload.agent_category ?? null,
+        is_open_source: payload.is_open_source,
+        pricing_tier: payload.pricing_tier,
+        supports_local_models: payload.supports_local_models,
+        supports_mcp: payload.supports_mcp,
+        interfaces: payload.interfaces,
+        license: payload.license ?? null,
+      });
+
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
@@ -1160,8 +1394,9 @@ async function createPostgresToolDatabase(
           `INSERT INTO tools (
             id, slug, name, tagline, description, category, pricing_model,
             official_url, logo_url, is_featured, upvotes_count, created_at, status,
-            entry_type, repo_url, agent_category, framework_or_stack, stars_count
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+            entry_type, repo_url, agent_category, framework_or_stack, stars_count,
+            is_open_source, pricing_tier, supports_local_models, supports_mcp, interfaces, license
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23::jsonb, $24)`,
           [
             toolId,
             uniqueSlug,
@@ -1181,6 +1416,12 @@ async function createPostgresToolDatabase(
             payload.agent_category ?? null,
             payload.framework_or_stack ?? null,
             Number(payload.stars_count ?? 0),
+            devMeta.is_open_source,
+            devMeta.pricing_tier,
+            devMeta.supports_local_models,
+            devMeta.supports_mcp,
+            JSON.stringify(devMeta.interfaces),
+            devMeta.license,
           ],
         );
 
@@ -1231,7 +1472,8 @@ async function createPostgresToolDatabase(
       try {
         const existingRes = await client.query<ExistingDedupRow>(
           `SELECT id, slug, name, tagline, description, category, pricing_model,
-                  official_url, repo_url, entry_type, agent_category, framework_or_stack, stars_count
+                  official_url, repo_url, entry_type, agent_category, framework_or_stack, stars_count,
+                  is_open_source, pricing_tier, supports_local_models, supports_mcp, interfaces, license
            FROM tools`,
         );
         const index = buildDedupIndex(existingRes.rows);
@@ -1260,8 +1502,14 @@ async function createPostgresToolDatabase(
                    agent_category = $8,
                    framework_or_stack = $9,
                    stars_count = $10,
+                   is_open_source = $11,
+                   pricing_tier = $12,
+                   supports_local_models = $13,
+                   supports_mcp = $14,
+                   interfaces = $15::jsonb,
+                   license = $16,
                    entry_type = 'agent'
-               WHERE id = $11`,
+               WHERE id = $17`,
               [
                 agent.name.trim(),
                 agent.tagline.trim(),
@@ -1273,6 +1521,12 @@ async function createPostgresToolDatabase(
                 agent.agent_category,
                 agent.framework_or_stack ?? null,
                 Number(agent.stars_count ?? 0),
+                Boolean(agent.is_open_source),
+                agent.pricing_tier,
+                Boolean(agent.supports_local_models),
+                Boolean(agent.supports_mcp),
+                JSON.stringify(agent.interfaces),
+                agent.license ?? null,
                 match.id,
               ],
             );
@@ -1304,8 +1558,9 @@ async function createPostgresToolDatabase(
             `INSERT INTO tools (
               id, slug, name, tagline, description, category, pricing_model,
               official_url, logo_url, is_featured, upvotes_count, created_at, status,
-              entry_type, repo_url, agent_category, framework_or_stack, stars_count
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE, 0, $10, 'approved', 'agent', $11, $12, $13, $14)`,
+              entry_type, repo_url, agent_category, framework_or_stack, stars_count,
+              is_open_source, pricing_tier, supports_local_models, supports_mcp, interfaces, license
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE, 0, $10, 'approved', 'agent', $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb, $20)`,
             [
               toolId,
               agent.slug,
@@ -1321,6 +1576,12 @@ async function createPostgresToolDatabase(
               agent.agent_category,
               agent.framework_or_stack ?? null,
               Number(agent.stars_count ?? 0),
+              Boolean(agent.is_open_source),
+              agent.pricing_tier,
+              Boolean(agent.supports_local_models),
+              Boolean(agent.supports_mcp),
+              JSON.stringify(agent.interfaces),
+              agent.license ?? null,
             ],
           );
           await client.query(
@@ -1354,6 +1615,12 @@ async function createPostgresToolDatabase(
             agent_category: agent.agent_category,
             framework_or_stack: agent.framework_or_stack ?? null,
             stars_count: Number(agent.stars_count ?? 0),
+            is_open_source: Boolean(agent.is_open_source),
+            pricing_tier: agent.pricing_tier,
+            supports_local_models: Boolean(agent.supports_local_models),
+            supports_mcp: Boolean(agent.supports_mcp),
+            interfaces: agent.interfaces,
+            license: agent.license ?? null,
           });
           imported += 1;
         }
@@ -1373,8 +1640,12 @@ async function createPostgresToolDatabase(
     ): Promise<ToolWithGuide | null> {
       const fields: string[] = [];
       const values: Array<string | number | boolean | null> = [];
-      const addField = (col: string, val: string | number | boolean | null) => {
-        fields.push(`${col} = $${values.length + 1}`);
+      const addField = (
+        col: string,
+        val: string | number | boolean | null,
+        cast = '',
+      ) => {
+        fields.push(`${col} = $${values.length + 1}${cast}`);
         values.push(val);
       };
 
@@ -1401,6 +1672,24 @@ async function createPostgresToolDatabase(
         addField('framework_or_stack', payload.framework_or_stack ?? null);
       if (payload.stars_count !== undefined)
         addField('stars_count', Number(payload.stars_count ?? 0));
+      if (payload.is_open_source !== undefined)
+        addField('is_open_source', Boolean(payload.is_open_source));
+      if (payload.pricing_tier !== undefined)
+        addField('pricing_tier', payload.pricing_tier);
+      if (payload.supports_local_models !== undefined)
+        addField('supports_local_models', Boolean(payload.supports_local_models));
+      if (payload.supports_mcp !== undefined)
+        addField('supports_mcp', Boolean(payload.supports_mcp));
+      if (payload.interfaces !== undefined) {
+        const normalizedIfaces = normalizeToolInterfaces(payload.interfaces);
+        addField(
+          'interfaces',
+          JSON.stringify(normalizedIfaces.length > 0 ? normalizedIfaces : ['web']),
+          '::jsonb',
+        );
+      }
+      if (payload.license !== undefined)
+        addField('license', payload.license ?? null);
 
       if (fields.length > 0) {
         values.push(slug);
@@ -1517,7 +1806,13 @@ async function createSqliteToolDatabase(
       repo_url TEXT,
       agent_category TEXT,
       framework_or_stack TEXT,
-      stars_count INTEGER NOT NULL DEFAULT 0
+      stars_count INTEGER NOT NULL DEFAULT 0,
+      is_open_source INTEGER NOT NULL DEFAULT 0,
+      pricing_tier TEXT NOT NULL DEFAULT 'freemium',
+      supports_local_models INTEGER NOT NULL DEFAULT 0,
+      supports_mcp INTEGER NOT NULL DEFAULT 0,
+      interfaces TEXT NOT NULL DEFAULT '["web"]',
+      license TEXT
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS idx_tools_slug ON tools(slug);
@@ -1568,9 +1863,32 @@ async function createSqliteToolDatabase(
   if (!toolColumns.some((col) => col.name === 'stars_count')) {
     db.exec('ALTER TABLE tools ADD COLUMN stars_count INTEGER NOT NULL DEFAULT 0;');
   }
+  const hadDevMetaCols = toolColumns.some((col) => col.name === 'is_open_source');
+  if (!hadDevMetaCols) {
+    db.exec('ALTER TABLE tools ADD COLUMN is_open_source INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!toolColumns.some((col) => col.name === 'pricing_tier')) {
+    db.exec("ALTER TABLE tools ADD COLUMN pricing_tier TEXT NOT NULL DEFAULT 'freemium';");
+  }
+  if (!toolColumns.some((col) => col.name === 'supports_local_models')) {
+    db.exec('ALTER TABLE tools ADD COLUMN supports_local_models INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!toolColumns.some((col) => col.name === 'supports_mcp')) {
+    db.exec('ALTER TABLE tools ADD COLUMN supports_mcp INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!toolColumns.some((col) => col.name === 'interfaces')) {
+    db.exec('ALTER TABLE tools ADD COLUMN interfaces TEXT NOT NULL DEFAULT \'["web"]\';');
+  }
+  if (!toolColumns.some((col) => col.name === 'license')) {
+    db.exec('ALTER TABLE tools ADD COLUMN license TEXT;');
+  }
   db.exec('CREATE INDEX IF NOT EXISTS idx_tools_status ON tools(status);');
   db.exec('CREATE INDEX IF NOT EXISTS idx_tools_entry_type ON tools(entry_type);');
   db.exec('CREATE INDEX IF NOT EXISTS idx_tools_agent_category ON tools(agent_category);');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_tools_open_source ON tools(is_open_source);');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_tools_pricing_tier ON tools(pricing_tier);');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_tools_local_models ON tools(supports_local_models);');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_tools_mcp ON tools(supports_mcp);');
 
   const guideColumns = db
     .prepare('PRAGMA table_info(usage_guides)')
@@ -1583,8 +1901,9 @@ async function createSqliteToolDatabase(
     INSERT INTO tools (
       id, slug, name, tagline, description, category, pricing_model,
       official_url, logo_url, is_featured, upvotes_count, created_at, status,
-      entry_type, repo_url, agent_category, framework_or_stack, stars_count
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      entry_type, repo_url, agent_category, framework_or_stack, stars_count,
+      is_open_source, pricing_tier, supports_local_models, supports_mcp, interfaces, license
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const insertGuideStmt = db.prepare(`
@@ -1604,6 +1923,15 @@ async function createSqliteToolDatabase(
       for (const seed of SEED_TOOLS) {
         const toolId = randomUUID();
         const guideId = randomUUID();
+        const devMeta = inferDeveloperMetadata({
+          slug: seed.slug,
+          name: seed.name,
+          tagline: seed.tagline,
+          description: seed.description,
+          pricing_model: seed.pricing_model,
+          entry_type: 'tool',
+          category: seed.category,
+        });
         insertToolStmt.run(
           toolId,
           seed.slug,
@@ -1623,6 +1951,12 @@ async function createSqliteToolDatabase(
           null,
           null,
           0,
+          devMeta.is_open_source ? 1 : 0,
+          devMeta.pricing_tier,
+          devMeta.supports_local_models ? 1 : 0,
+          devMeta.supports_mcp ? 1 : 0,
+          JSON.stringify(devMeta.interfaces),
+          devMeta.license,
         );
         insertGuideStmt.run(
           guideId,
@@ -1648,6 +1982,21 @@ async function createSqliteToolDatabase(
     const updateGuideCopyStmt = db.prepare(
       'UPDATE usage_guides SET overview = ?, steps = ?, starter_prompts = ?, best_practices = ?, agents = ? WHERE guide_slug = ?',
     );
+    const updateDevMetaStmt = db.prepare(
+      `UPDATE tools
+       SET is_open_source = ?, pricing_tier = ?, supports_local_models = ?,
+           supports_mcp = ?, interfaces = ?, license = ?
+       WHERE id = ?`,
+    );
+    const unbackfilledRows = db
+      .prepare(
+        `SELECT id, slug, name, tagline, description, category, pricing_model,
+                repo_url, entry_type, agent_category, framework_or_stack
+         FROM tools
+         WHERE license IS NULL`,
+      )
+      .all() as unknown as RawToolRow[];
+
     db.exec('BEGIN');
     try {
       for (const seed of SEED_TOOLS) {
@@ -1659,6 +2008,29 @@ async function createSqliteToolDatabase(
           JSON.stringify(seed.usage_guide.best_practices),
           JSON.stringify(seed.usage_guide.agents ?? []),
           seed.slug,
+        );
+      }
+      for (const row of unbackfilledRows) {
+        const meta = inferDeveloperMetadata({
+          slug: row.slug,
+          name: row.name,
+          tagline: row.tagline,
+          description: row.description,
+          pricing_model: (row.pricing_model || 'Freemium') as PricingModel,
+          entry_type: row.entry_type === 'agent' ? 'agent' : 'tool',
+          repo_url: row.repo_url ?? null,
+          framework_or_stack: row.framework_or_stack ?? null,
+          category: row.category,
+          agent_category: row.agent_category ?? null,
+        });
+        updateDevMetaStmt.run(
+          meta.is_open_source ? 1 : 0,
+          meta.pricing_tier,
+          meta.supports_local_models ? 1 : 0,
+          meta.supports_mcp ? 1 : 0,
+          JSON.stringify(meta.interfaces),
+          meta.license,
+          row.id,
         );
       }
       db.exec('COMMIT');
@@ -1708,6 +2080,11 @@ async function createSqliteToolDatabase(
       sort = 'popular',
       page = 1,
       limit = 12,
+      openSource,
+      freeOrByok,
+      local,
+      mcp,
+      interfaces = [],
     }) {
       const safePage = Math.max(1, Math.floor(page));
       const safeLimit = Math.min(200, Math.max(1, Math.floor(limit)));
@@ -1750,6 +2127,27 @@ async function createSqliteToolDatabase(
       if (pricing && pricing !== 'All') {
         whereClauses.push('t.pricing_model = ?');
         bindings.push(pricing);
+      }
+
+      if (openSource) {
+        whereClauses.push('t.is_open_source = 1');
+      }
+      if (freeOrByok) {
+        whereClauses.push("t.pricing_tier IN ('free', 'byok')");
+      }
+      if (local) {
+        whereClauses.push('t.supports_local_models = 1');
+      }
+      if (mcp) {
+        whereClauses.push('t.supports_mcp = 1');
+      }
+      if (interfaces.length > 0) {
+        const ifaceConditions = interfaces.map(
+          () =>
+            'EXISTS (SELECT 1 FROM json_each(t.interfaces) WHERE json_each.value = ?)',
+        );
+        whereClauses.push(`(${ifaceConditions.join(' OR ')})`);
+        bindings.push(...interfaces);
       }
 
       const whereSql =
@@ -1885,6 +2283,39 @@ async function createSqliteToolDatabase(
       };
     },
 
+    async getToolsBySlugs(slugs: string[]): Promise<ToolWithGuide[]> {
+      const uniqueSlugs = Array.from(
+        new Set(slugs.map((s) => s.trim().toLowerCase()).filter(Boolean)),
+      ).slice(0, 8);
+      if (uniqueSlugs.length === 0) return [];
+
+      const placeholders = uniqueSlugs.map(() => '?').join(', ');
+      const toolRows = db
+        .prepare(
+          `SELECT * FROM tools WHERE status = 'approved' AND slug IN (${placeholders})`,
+        )
+        .all(...uniqueSlugs) as unknown as RawToolRow[];
+      if (toolRows.length === 0) return [];
+
+      const bySlug = new Map<string, ToolWithGuide>();
+      const guideStmt = db.prepare('SELECT * FROM usage_guides WHERE tool_id = ?');
+      for (const toolRow of toolRows) {
+        const guideRow = guideStmt.get(toolRow.id) as unknown as RawGuideRow | undefined;
+        if (!guideRow) continue;
+        const guide = mapGuideRow(guideRow);
+        const mapped = mapToolRow(toolRow);
+        bySlug.set(mapped.slug.toLowerCase(), {
+          ...mapped,
+          agents: guide.agents,
+          usage_guide: guide,
+        });
+      }
+
+      return uniqueSlugs
+        .map((s) => bySlug.get(s))
+        .filter((item): item is ToolWithGuide => Boolean(item));
+    },
+
     async getRelatedTools(
       category: ToolCategory,
       excludeSlug: string,
@@ -1963,6 +2394,25 @@ async function createSqliteToolDatabase(
         instruction: step.instruction.trim(),
       }));
 
+      const devMeta = inferDeveloperMetadata({
+        slug: uniqueSlug,
+        name: payload.name,
+        tagline: payload.tagline,
+        description: payload.description,
+        pricing_model: payload.pricing_model,
+        entry_type: payload.entry_type === 'agent' ? 'agent' : 'tool',
+        repo_url: payload.repo_url ?? null,
+        framework_or_stack: payload.framework_or_stack ?? null,
+        category: payload.category,
+        agent_category: payload.agent_category ?? null,
+        is_open_source: payload.is_open_source,
+        pricing_tier: payload.pricing_tier,
+        supports_local_models: payload.supports_local_models,
+        supports_mcp: payload.supports_mcp,
+        interfaces: payload.interfaces,
+        license: payload.license ?? null,
+      });
+
       db.exec('BEGIN');
       try {
         insertToolStmt.run(
@@ -1984,6 +2434,12 @@ async function createSqliteToolDatabase(
           payload.agent_category ?? null,
           payload.framework_or_stack ?? null,
           Number(payload.stars_count ?? 0),
+          devMeta.is_open_source ? 1 : 0,
+          devMeta.pricing_tier,
+          devMeta.supports_local_models ? 1 : 0,
+          devMeta.supports_mcp ? 1 : 0,
+          JSON.stringify(devMeta.interfaces),
+          devMeta.license,
         );
 
         insertGuideStmt.run(
@@ -2025,7 +2481,8 @@ async function createSqliteToolDatabase(
       const existingRows = db
         .prepare(
           `SELECT id, slug, name, tagline, description, category, pricing_model,
-                  official_url, repo_url, entry_type, agent_category, framework_or_stack, stars_count
+                  official_url, repo_url, entry_type, agent_category, framework_or_stack, stars_count,
+                  is_open_source, pricing_tier, supports_local_models, supports_mcp, interfaces, license
            FROM tools`,
         )
         .all() as unknown as ExistingDedupRow[];
@@ -2036,7 +2493,9 @@ async function createSqliteToolDatabase(
         UPDATE tools
         SET name = ?, tagline = ?, description = ?, category = ?, pricing_model = ?,
             official_url = ?, repo_url = ?, agent_category = ?, framework_or_stack = ?,
-            stars_count = ?, entry_type = 'agent'
+            stars_count = ?, is_open_source = ?, pricing_tier = ?,
+            supports_local_models = ?, supports_mcp = ?, interfaces = ?, license = ?,
+            entry_type = 'agent'
         WHERE id = ?
       `);
       const updateGuideStmt = db.prepare(`
@@ -2069,6 +2528,12 @@ async function createSqliteToolDatabase(
               agent.agent_category,
               agent.framework_or_stack ?? null,
               Number(agent.stars_count ?? 0),
+              agent.is_open_source ? 1 : 0,
+              agent.pricing_tier,
+              agent.supports_local_models ? 1 : 0,
+              agent.supports_mcp ? 1 : 0,
+              JSON.stringify(agent.interfaces),
+              agent.license ?? null,
               match.id,
             );
             updateGuideStmt.run(
@@ -2105,6 +2570,12 @@ async function createSqliteToolDatabase(
             agent.agent_category,
             agent.framework_or_stack ?? null,
             Number(agent.stars_count ?? 0),
+            agent.is_open_source ? 1 : 0,
+            agent.pricing_tier,
+            agent.supports_local_models ? 1 : 0,
+            agent.supports_mcp ? 1 : 0,
+            JSON.stringify(agent.interfaces),
+            agent.license ?? null,
           );
           insertGuideStmt.run(
             guideId,
@@ -2131,6 +2602,12 @@ async function createSqliteToolDatabase(
             agent_category: agent.agent_category,
             framework_or_stack: agent.framework_or_stack ?? null,
             stars_count: Number(agent.stars_count ?? 0),
+            is_open_source: Boolean(agent.is_open_source),
+            pricing_tier: agent.pricing_tier,
+            supports_local_models: Boolean(agent.supports_local_models),
+            supports_mcp: Boolean(agent.supports_mcp),
+            interfaces: agent.interfaces,
+            license: agent.license ?? null,
           });
           imported += 1;
         }
@@ -2176,6 +2653,23 @@ async function createSqliteToolDatabase(
         addField('framework_or_stack', payload.framework_or_stack ?? null);
       if (payload.stars_count !== undefined)
         addField('stars_count', Number(payload.stars_count ?? 0));
+      if (payload.is_open_source !== undefined)
+        addField('is_open_source', payload.is_open_source ? 1 : 0);
+      if (payload.pricing_tier !== undefined)
+        addField('pricing_tier', payload.pricing_tier);
+      if (payload.supports_local_models !== undefined)
+        addField('supports_local_models', payload.supports_local_models ? 1 : 0);
+      if (payload.supports_mcp !== undefined)
+        addField('supports_mcp', payload.supports_mcp ? 1 : 0);
+      if (payload.interfaces !== undefined) {
+        const normalizedIfaces = normalizeToolInterfaces(payload.interfaces);
+        addField(
+          'interfaces',
+          JSON.stringify(normalizedIfaces.length > 0 ? normalizedIfaces : ['web']),
+        );
+      }
+      if (payload.license !== undefined)
+        addField('license', payload.license ?? null);
 
       if (fields.length > 0) {
         values.push(slug);

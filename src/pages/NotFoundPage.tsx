@@ -7,8 +7,10 @@ import { Header } from '@/components/Header';
 import { SeoSync } from '@/components/seo/SeoSync';
 import { Footer } from '@/components/watermelon/Footer';
 
+import type { AddNewEntityKind } from '@/components/watermelon/create-new-disclosure';
+
 interface NotFoundPageProps {
-  onOpenSubmitModal: () => void;
+  onOpenSubmitModal: (preset?: AddNewEntityKind) => void;
   initialData?: InitialRouteData;
 }
 

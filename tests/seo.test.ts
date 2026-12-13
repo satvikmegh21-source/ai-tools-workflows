@@ -60,7 +60,9 @@ describe('Technical SEO, SSR & Crawlability', () => {
     assert.match(html, /href="\/guide\/claude-sonnet"/);
     assert.match(html, /href="\/category\/coding-and-dev"/);
     assert.match(html, /href="\/about"/);
-    assert.match(html, /Submit Tool/);
+    assert.match(html, /Add New/);
+    assert.match(html, /Discover Agents/);
+    assert.match(html, /Theme: Light/);
     assert.doesNotMatch(html, /Admin Sign In/);
     assert.doesNotMatch(html, /Curator Admin/);
 

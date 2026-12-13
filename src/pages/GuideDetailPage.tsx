@@ -7,14 +7,20 @@ import {
   ArrowUpRight,
   BookOpen,
   Bot,
+  Check,
   GitBranch,
   Lightbulb,
   ListChecks,
   PlayCircle,
+  Scale,
   Sparkles,
   Star,
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import {
+  formatInterfaceLabel,
+  formatPricingTierLabel,
+} from '@shared/developerMeta';
 import {
   buildToolFaqs,
   buildToolSeo,
@@ -34,7 +40,7 @@ import {
   ContinuousTabs,
   type ContinuousTabItem,
 } from '@/components/watermelon/ContinuousTabs';
-import { CopyConfirmButton } from '@/components/watermelon/CopyConfirmButton';
+import { CopyBlock } from '@/components/watermelon/CopyBlock';
 import { FeedbackAction } from '@/components/watermelon/FeedbackAction';
 import { Footer } from '@/components/watermelon/Footer';
 import { InlineShareToast } from '@/components/watermelon/InlineShareToast';
@@ -43,11 +49,14 @@ import {
   LandingScrollSection,
   LandingUpvoteButton,
 } from '@/components/watermelon/LandingMotion';
+import { useOptionalCompare } from '@/context/CompareContext';
 import { ShimmerButton } from '@/components/watermelon/ShimmerButton';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 
+import type { AddNewEntityKind } from '@/components/watermelon/create-new-disclosure';
+
 interface GuideDetailPageProps {
-  onOpenSubmitModal: () => void;
+  onOpenSubmitModal: (preset?: AddNewEntityKind) => void;
   upvotedSlugs: Set<string>;
   onRecordUpvote: (slug: string) => void;
   initialData?: InitialRouteData;
@@ -103,9 +112,9 @@ export function GuideDetailPage({
     initialData?.routeType === 'not-found' && initialData.path === `/guide/${slug}`,
   );
   const [error, setError] = useState<string | null>(null);
-  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<GuideSectionTab>('all');
   const [retryCount, setRetryCount] = useState(0);
+  const compareCtx = useOptionalCompare();
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -152,18 +161,6 @@ export function GuideDetailPage({
 
     return () => controller.abort();
   }, [slug, retryCount, initialData]);
-
-  const handleCopyPrompt = async (text: string, idx: number) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedIndex(idx);
-      window.setTimeout(() => {
-        setCopiedIndex((curr) => (curr === idx ? null : curr));
-      }, 1800);
-    } catch {
-      // Clipboard fallback ignored if restricted
-    }
-  };
 
   const handleUpvote = () => {
     if (!tool || upvotedSlugs.has(tool.slug)) return;
@@ -349,6 +346,31 @@ export function GuideDetailPage({
                             {tool.stars_count.toLocaleString('en-US')} stars
                           </span>
                         )}
+                      {tool.pricing_tier && (
+                        <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-page)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
+                          {formatPricingTierLabel(tool.pricing_tier)}
+                        </span>
+                      )}
+                      {tool.is_open_source && (
+                        <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                          Open Source{tool.license ? ` · ${tool.license}` : ''}
+                        </span>
+                      )}
+                      {tool.supports_local_models && (
+                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                          Local / Ollama
+                        </span>
+                      )}
+                      {tool.supports_mcp && (
+                        <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                          MCP Support
+                        </span>
+                      )}
+                      {tool.interfaces && tool.interfaces.length > 0 && (
+                        <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-0.5 font-mono-code text-[11px] text-[var(--ink-secondary)]">
+                          {tool.interfaces.map(formatInterfaceLabel).join(' · ')}
+                        </span>
+                      )}
                     </div>
                     <h1 className="mt-2.5 text-2xl font-semibold tracking-tight text-[var(--ink-primary)] sm:text-3xl">
                       {tool.name}: How to Use &amp; Best Prompts
@@ -398,13 +420,39 @@ export function GuideDetailPage({
                       </a>
                     )}
 
-                  <LandingUpvoteButton
-                    toolName={tool.name}
-                    count={tool.upvotes_count}
-                    hasUpvoted={upvotedSlugs.has(tool.slug)}
-                    onClick={handleUpvote}
-                    layout="horizontal"
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <LandingUpvoteButton
+                      toolName={tool.name}
+                      count={tool.upvotes_count}
+                      hasUpvoted={upvotedSlugs.has(tool.slug)}
+                      onClick={handleUpvote}
+                      layout="horizontal"
+                    />
+
+                    {compareCtx && (
+                      <button
+                        type="button"
+                        aria-pressed={compareCtx.isSelected(tool.slug)}
+                        onClick={() => compareCtx.toggleCompare(tool)}
+                        className={`tactile-press inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                          compareCtx.isSelected(tool.slug)
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        {compareCtx.isSelected(tool.slug) ? (
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        <span>
+                          {compareCtx.isSelected(tool.slug)
+                            ? 'Comparing'
+                            : 'Compare'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </section>
@@ -520,30 +568,13 @@ export function GuideDetailPage({
                   </div>
 
                   <div className="space-y-4">
-                    {tool.usage_guide.starter_prompts.map((prompt, index) => {
-                      const isCopied = copiedIndex === index;
-                      return (
-                        <div
-                          key={prompt.label + index}
-                          className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] transition-colors hover:border-[var(--border-strong)]"
-                        >
-                          <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5">
-                            <span className="text-xs font-semibold text-[var(--ink-primary)]">
-                              {prompt.label}
-                            </span>
-                            <CopyConfirmButton
-                              copied={isCopied}
-                              onClick={() =>
-                                handleCopyPrompt(prompt.prompt_text, index)
-                              }
-                            />
-                          </div>
-                          <pre className="font-mono-code overflow-x-auto whitespace-pre-wrap p-4 text-xs leading-relaxed text-[var(--ink-primary)]">
-                            {prompt.prompt_text}
-                          </pre>
-                        </div>
-                      );
-                    })}
+                    {tool.usage_guide.starter_prompts.map((prompt, index) => (
+                      <CopyBlock
+                        key={prompt.label + index}
+                        title={prompt.label}
+                        content={prompt.prompt_text}
+                      />
+                    ))}
                   </div>
                 </section>
               )}

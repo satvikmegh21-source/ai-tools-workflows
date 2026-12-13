@@ -2,17 +2,24 @@ import type { ReactNode } from 'react';
 import {
   AudioLines,
   Bot,
+  Check,
   Code2,
   Compass,
   Cpu,
   Film,
   Flame,
+  GitBranch,
   Globe,
+  HardDrive,
   Image,
+  KeyRound,
   Layers,
   LayoutGrid,
   MessageSquare,
+  Plug,
+  RotateCcw,
   Sparkles,
+  Terminal,
   UserCheck,
   Workflow,
   Zap,
@@ -25,6 +32,7 @@ import {
   type EntryType,
   type SortOption,
   type ToolCategory,
+  type ToolInterface,
 } from '@shared/types';
 import {
   ContinuousTabs,
@@ -53,6 +61,18 @@ interface FilterBarProps {
     tool: number;
     agent: number;
   };
+  openSource: boolean;
+  onToggleOpenSource: () => void;
+  freeOrByok: boolean;
+  onToggleFreeOrByok: () => void;
+  localModels: boolean;
+  onToggleLocalModels: () => void;
+  mcpSupport: boolean;
+  onToggleMcpSupport: () => void;
+  selectedInterfaces: ToolInterface[];
+  onToggleInterface: (iface: ToolInterface) => void;
+  activeFilterCount: number;
+  onResetFilters: () => void;
 }
 
 const TOOL_CATEGORY_ICONS: Record<'All' | ToolCategory, ReactNode> = {
@@ -90,6 +110,18 @@ export function FilterBar({
   totalResults,
   categoryCounts,
   entryCounts,
+  openSource,
+  onToggleOpenSource,
+  freeOrByok,
+  onToggleFreeOrByok,
+  localModels,
+  onToggleLocalModels,
+  mcpSupport,
+  onToggleMcpSupport,
+  selectedInterfaces,
+  onToggleInterface,
+  activeFilterCount,
+  onResetFilters,
 }: FilterBarProps) {
   const typeTabs: ContinuousTabItem[] = [
     {
@@ -219,7 +251,7 @@ export function FilterBar({
             />
           </div>
 
-          <div className="flex items-center gap-3.5">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5">
             <p
               className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-1 text-xs font-medium text-[var(--ink-secondary)]"
               aria-live="polite"
@@ -231,6 +263,20 @@ export function FilterBar({
               {itemNoun}
             </p>
 
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={onResetFilters}
+                className="tactile-press inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-card)] px-3 py-1 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <span>Reset Filters</span>
+                <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent-primary)] px-1 text-[10px] font-semibold text-[var(--accent-contrast)] tabular-nums">
+                  {activeFilterCount}
+                </span>
+              </button>
+            )}
+
             <ContinuousTabs
               tabs={sortTabs}
               activeId={sortBy}
@@ -239,6 +285,118 @@ export function FilterBar({
               tone="dark"
               ariaLabel="Sort tools"
             />
+          </div>
+        </div>
+
+        {/* Developer Constraint Pill Bar (single scrollable row) */}
+        <div className="flex items-center gap-2 border-t border-[var(--border-subtle)]/70 pt-3">
+          <div
+            role="group"
+            aria-label="Developer constraint quick filters"
+            className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-0.5"
+          >
+            <span className="mr-0.5 shrink-0 font-mono-code text-[11px] font-medium tracking-wider text-[var(--ink-muted)] uppercase">
+              Stack:
+            </span>
+
+            {(
+              [
+                {
+                  id: 'openSource',
+                  label: 'Open Source',
+                  active: openSource,
+                  onClick: onToggleOpenSource,
+                  icon: <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />,
+                },
+                {
+                  id: 'freeOrByok',
+                  label: 'Free Tier / BYOK',
+                  active: freeOrByok,
+                  onClick: onToggleFreeOrByok,
+                  icon: <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />,
+                },
+                {
+                  id: 'local',
+                  label: 'Local / Ollama',
+                  active: localModels,
+                  onClick: onToggleLocalModels,
+                  icon: <HardDrive className="h-3.5 w-3.5" aria-hidden="true" />,
+                },
+                {
+                  id: 'mcp',
+                  label: 'MCP Support',
+                  active: mcpSupport,
+                  onClick: onToggleMcpSupport,
+                  icon: <Plug className="h-3.5 w-3.5" aria-hidden="true" />,
+                },
+              ] as const
+            ).map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                aria-pressed={pill.active}
+                onClick={pill.onClick}
+                className={`tactile-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                  pill.active
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
+                    : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {pill.active ? (
+                  <Check className="h-3 w-3" aria-hidden="true" />
+                ) : (
+                  pill.icon
+                )}
+                <span>{pill.label}</span>
+              </button>
+            ))}
+
+            <span
+              aria-hidden="true"
+              className="mx-0.5 h-4 w-px shrink-0 bg-[var(--border-subtle)]"
+            />
+
+            {(
+              [
+                {
+                  iface: 'cli' as ToolInterface,
+                  label: 'CLI',
+                  icon: <Terminal className="h-3.5 w-3.5" aria-hidden="true" />,
+                },
+                {
+                  iface: 'ide' as ToolInterface,
+                  label: 'IDE',
+                  icon: <Code2 className="h-3.5 w-3.5" aria-hidden="true" />,
+                },
+                {
+                  iface: 'web' as ToolInterface,
+                  label: 'Web',
+                  icon: <Globe className="h-3.5 w-3.5" aria-hidden="true" />,
+                },
+              ] as const
+            ).map(({ iface, label, icon }) => {
+              const active = selectedInterfaces.includes(iface);
+              return (
+                <button
+                  key={iface}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onToggleInterface(iface)}
+                  className={`tactile-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                    active
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
+                      : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {active ? (
+                    <Check className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    icon
+                  )}
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

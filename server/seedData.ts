@@ -53,12 +53,12 @@ export const SEED_TOOLS: SeedToolEntry[] = [
         {
           label: 'Architecture Review',
           prompt_text:
-            '<context>\n[Paste system design or API spec]\n</context>\nIdentify the top 5 failure modes, data consistency risks, and concrete simplifications. Format as a prioritized table.',
+            '<context>\nProject: {{PROJECT_NAME}}\nStack: {{TECH_STACK}}\nTarget Spec: {{TARGET_FILE}}\n</context>\nIdentify the top 5 failure modes, data consistency risks, and concrete simplifications. Format as a prioritized table.',
         },
         {
-          label: 'Editorial Rewrite',
+          label: 'MCP Server Setup (JSON)',
           prompt_text:
-            'Rewrite the draft below for a technical executive audience. Cut filler words by 30%, keep every metric intact, and lead with the decision required:\n\n[Paste draft]',
+            '{\n  "mcpServers": {\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "{{WORKSPACE_PATH}}"]\n    }\n  }\n}',
         },
       ],
       best_practices: [
@@ -798,12 +798,12 @@ export const SEED_TOOLS: SeedToolEntry[] = [
         {
           label: 'Scoped Feature Implementation',
           prompt_text:
-            'Read @shared/types.ts and @server/routes/tools.ts. Add pagination metadata without breaking existing response keys, then update the unit tests and run `npm test`.',
+            'Read @{{SCHEMA_FILE}} and @{{ROUTE_FILE}}. Implement {{FEATURE_NAME}} without breaking existing response keys, then update the unit tests and run `{{TEST_COMMAND}}`.',
         },
         {
           label: 'Root-Cause Bug Triage',
           prompt_text:
-            'Trace why this endpoint returns 500 on empty query params. Propose the smallest fix, add a regression test, and verify typecheck passes.',
+            'Trace why {{ENDPOINT_OR_SYMBOL}} fails when given {{EDGE_CASE}}. Propose the smallest fix, add a regression test, and verify typecheck passes.',
         },
       ],
       best_practices: [
@@ -1599,14 +1599,14 @@ export const SEED_TOOLS: SeedToolEntry[] = [
       ],
       starter_prompts: [
         {
-          label: 'Support Ticket Triage System Prompt',
+          label: 'Local Docker Self-Host (Bash)',
           prompt_text:
-            'Classify the incoming customer message into category (billing | bug | feature_request), urgency (p1 | p2 | p3), and draft a concise 2-sentence engineering summary.',
+            'docker run -it --rm --name n8n \\\n  -p {{PORT}}:5678 \\\n  -e N8N_HOST="{{DOMAIN}}" \\\n  -e GENERIC_TIMEZONE="{{TIMEZONE}}" \\\n  -v n8n_data:/home/node/.n8n \\\n  docker.n8n.io/n8nio/n8n',
         },
         {
-          label: 'Structured Output JSON Schema',
+          label: 'Support Ticket Triage System Prompt',
           prompt_text:
-            '{"type":"object","properties":{"category":{"type":"string"},"urgency":{"type":"string"},"summary":{"type":"string"}},"required":["category","urgency","summary"]}',
+            'Classify the incoming customer message for {{PRODUCT_NAME}} into category (billing | bug | feature_request), urgency (p1 | p2 | p3), and draft a concise 2-sentence engineering summary.',
         },
       ],
       best_practices: [

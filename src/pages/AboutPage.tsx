@@ -13,8 +13,10 @@ import {
   LandingScrollSection,
 } from '@/components/watermelon/LandingMotion';
 
+import type { AddNewEntityKind } from '@/components/watermelon/create-new-disclosure';
+
 interface AboutPageProps {
-  onOpenSubmitModal: () => void;
+  onOpenSubmitModal: (preset?: AddNewEntityKind) => void;
   initialData?: InitialRouteData;
 }
 

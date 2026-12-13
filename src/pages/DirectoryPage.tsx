@@ -26,9 +26,11 @@ import {
 } from '@shared/seo';
 import {
   TOOL_CATEGORIES,
+  TOOL_INTERFACES,
   type EntryType,
   type SortOption,
   type Tool,
+  type ToolInterface,
   type ToolsListResponse,
 } from '@shared/types';
 import { fetchAgents, fetchTools, upvoteToolBySlug } from '@/api/client';
@@ -52,8 +54,10 @@ import {
 import { PaginationBar } from '@/components/watermelon/PaginationBar';
 import { useWorkspace } from '@/context/WorkspaceContext';
 
+import type { AddNewEntityKind } from '@/components/watermelon/create-new-disclosure';
+
 interface DirectoryPageProps {
-  onOpenSubmitModal: () => void;
+  onOpenSubmitModal: (preset?: AddNewEntityKind) => void;
   upvotedSlugs: Set<string>;
   onRecordUpvote: (slug: string) => void;
   refreshSignal: number;
@@ -182,12 +186,37 @@ export function DirectoryPage({
     1,
     Number.parseInt(searchParams.get('page') ?? '1', 10) || 1,
   );
+  const openSource =
+    searchParams.get('openSource') === '1' ||
+    searchParams.get('openSource') === 'true';
+  const freeOrByok =
+    searchParams.get('freeOrByok') === '1' ||
+    searchParams.get('freeOrByok') === 'true';
+  const localModels =
+    searchParams.get('local') === '1' ||
+    searchParams.get('local') === 'true';
+  const mcpSupport =
+    searchParams.get('mcp') === '1' ||
+    searchParams.get('mcp') === 'true';
+  const rawInterfaceParam = searchParams.get('interface') ?? '';
+  const selectedInterfaces: ToolInterface[] = rawInterfaceParam
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter((s): s is ToolInterface =>
+      (TOOL_INTERFACES as readonly string[]).includes(s),
+    );
+  const interfaceKey = selectedInterfaces.join(',');
 
   const isDefaultView =
     !urlSearch &&
     selectedType === 'all' &&
     selectedCategory === 'All' &&
     selectedPricing === 'All' &&
+    !openSource &&
+    !freeOrByok &&
+    !localModels &&
+    !mcpSupport &&
+    selectedInterfaces.length === 0 &&
     sortBy === 'popular' &&
     currentPage === 1 &&
     refreshSignal === 0;
@@ -248,6 +277,11 @@ export function DirectoryPage({
                 sort: sortBy,
                 page: currentPage,
                 limit: PAGE_LIMIT,
+                openSource,
+                freeOrByok,
+                local: localModels,
+                mcp: mcpSupport,
+                interfaces: selectedInterfaces,
                 signal,
               })
             : await fetchTools({
@@ -258,6 +292,11 @@ export function DirectoryPage({
                 sort: sortBy,
                 page: currentPage,
                 limit: PAGE_LIMIT,
+                openSource,
+                freeOrByok,
+                local: localModels,
+                mcp: mcpSupport,
+                interfaces: selectedInterfaces,
                 signal,
               });
         if (signal?.aborted) return;
@@ -280,6 +319,11 @@ export function DirectoryPage({
       selectedPricing,
       sortBy,
       currentPage,
+      openSource,
+      freeOrByok,
+      localModels,
+      mcpSupport,
+      interfaceKey,
       refreshSignal,
     ],
   );
@@ -310,10 +354,46 @@ export function DirectoryPage({
     setSearchParams(next);
   };
 
+  const toggleBooleanFilter = (
+    key: 'openSource' | 'freeOrByok' | 'local' | 'mcp',
+    currentValue: boolean,
+  ) => {
+    const next = new URLSearchParams(searchParams);
+    if (currentValue) {
+      next.delete(key);
+    } else {
+      next.set(key, '1');
+    }
+    next.delete('page');
+    setSearchParams(next);
+  };
+
+  const toggleInterfaceFilter = (iface: ToolInterface) => {
+    const nextSet = new Set(selectedInterfaces);
+    if (nextSet.has(iface)) {
+      nextSet.delete(iface);
+    } else {
+      nextSet.add(iface);
+    }
+    const next = new URLSearchParams(searchParams);
+    if (nextSet.size === 0) {
+      next.delete('interface');
+    } else {
+      next.set('interface', Array.from(nextSet).join(','));
+    }
+    next.delete('page');
+    setSearchParams(next);
+  };
+
   const handleResetFilters = () => {
     setSearchInput('');
     setDebouncedSearch('');
-    setSearchParams(new URLSearchParams());
+    const next = new URLSearchParams();
+    const compareParam = searchParams.get('compare');
+    if (compareParam) {
+      next.set('compare', compareParam);
+    }
+    setSearchParams(next);
   };
 
   const handleUpvote = (slug: string) => {
@@ -374,11 +454,17 @@ export function DirectoryPage({
   const totalIndexed = entryCounts?.all ?? categoryCounts.All ?? pagination.total;
   const totalUpvotesVisible = tools.reduce((sum, t) => sum + t.upvotes_count, 0);
   const featuredTools = tools.filter((t) => t.is_featured);
-  const hasActiveFilters =
-    Boolean(debouncedSearch) ||
-    selectedType !== 'all' ||
-    selectedCategory !== 'All' ||
-    selectedPricing !== 'All';
+  const activeFilterCount =
+    (debouncedSearch ? 1 : 0) +
+    (selectedType !== 'all' ? 1 : 0) +
+    (selectedCategory !== 'All' ? 1 : 0) +
+    (selectedPricing !== 'All' ? 1 : 0) +
+    (openSource ? 1 : 0) +
+    (freeOrByok ? 1 : 0) +
+    (localModels ? 1 : 0) +
+    (mcpSupport ? 1 : 0) +
+    selectedInterfaces.length;
+  const hasActiveFilters = activeFilterCount > 0;
 
   const baseUrl =
     initialData?.baseUrl ||
@@ -663,6 +749,18 @@ export function DirectoryPage({
         totalResults={pagination.total}
         categoryCounts={categoryCounts}
         entryCounts={entryCounts}
+        openSource={openSource}
+        onToggleOpenSource={() => toggleBooleanFilter('openSource', openSource)}
+        freeOrByok={freeOrByok}
+        onToggleFreeOrByok={() => toggleBooleanFilter('freeOrByok', freeOrByok)}
+        localModels={localModels}
+        onToggleLocalModels={() => toggleBooleanFilter('local', localModels)}
+        mcpSupport={mcpSupport}
+        onToggleMcpSupport={() => toggleBooleanFilter('mcp', mcpSupport)}
+        selectedInterfaces={selectedInterfaces}
+        onToggleInterface={toggleInterfaceFilter}
+        activeFilterCount={activeFilterCount}
+        onResetFilters={handleResetFilters}
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-12 px-4 py-8 sm:px-6 lg:px-8">
@@ -699,7 +797,7 @@ export function DirectoryPage({
         ) : (
           <>
             <motion.div
-              key={`${selectedType}-${selectedCategory}-${selectedPricing}-${sortBy}-${debouncedSearch}`}
+              key={`${selectedType}-${selectedCategory}-${selectedPricing}-${sortBy}-${debouncedSearch}-${openSource}-${freeOrByok}-${localModels}-${mcpSupport}-${interfaceKey}`}
               variants={LANDING_CONTAINER_VARIANTS}
               initial={false}
               animate="visible"

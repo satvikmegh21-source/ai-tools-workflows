@@ -5,21 +5,24 @@ import {
   Bot,
   ChevronDown,
   Command,
+  Compass,
   Cpu,
   GitBranch,
   Layers,
   Menu,
-  Moon,
-  Plus,
   Search,
   Sparkles,
-  Sun,
   Terminal,
   X,
 } from 'lucide-react';
 import { categoryToSlug } from '@shared/seo';
 import { sanitizeHttpUrl } from '@shared/security';
 import { TOOL_CATEGORIES } from '@shared/types';
+import {
+  CreateNewDisclosure,
+  type AddNewEntityKind,
+} from '@/components/watermelon/create-new-disclosure';
+import { ThemeEditBadge } from '@/components/watermelon/edit-badge';
 import { useTheme } from '@/context/ThemeProvider';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { cn } from '@/lib/utils';
@@ -29,13 +32,18 @@ const LazyCommandSearchDialog = lazy(() =>
     default: m.CommandSearchDialog,
   })),
 );
+const LazyAgentMatcherModal = lazy(() =>
+  import('@/components/AgentMatcherModal').then((m) => ({
+    default: m.AgentMatcherModal,
+  })),
+);
 
 const GITHUB_URL = 'https://github.com/satvikmegh21-source/ai-tools-workflows';
 
 interface HeaderProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
-  onOpenSubmitModal: () => void;
+  onOpenSubmitModal: (preset?: AddNewEntityKind) => void;
   showSearch?: boolean;
 }
 
@@ -70,12 +78,13 @@ export function Header({
   showSearch = true,
 }: HeaderProps) {
   const [commandOpen, setCommandOpen] = useState(false);
+  const [matcherOpen, setMatcherOpen] = useState(false);
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileAccordionOpen, setMobileAccordionOpen] = useState(true);
   const closeTimeoutRef = useRef<number | null>(null);
   const navRef = useRef<HTMLElement>(null);
-  const { resolvedTheme, toggleTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const { profile, setProfileModalOpen } = useWorkspace();
 
   useEffect(() => {
@@ -133,9 +142,9 @@ export function Header({
         ref={navRef}
         className="sticky top-0 z-30 w-full border-b border-[var(--border-subtle)] bg-[var(--surface-page)]/95 backdrop-blur-md"
       >
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 2xl:px-8">
           {/* Left: Brand + Navigation2 Desktop Mega-Menu */}
-          <div className="flex min-w-0 items-center gap-3 xl:gap-6">
+          <div className="flex min-w-0 shrink items-center gap-2 2xl:gap-4">
             <Link
               to="/"
               className="group flex shrink-0 items-center gap-2 text-[var(--ink-primary)] focus:outline-none"
@@ -149,42 +158,51 @@ export function Header({
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  className="h-6 w-6 fill-current"
+                  className="h-5 w-5 fill-current 2xl:h-6 2xl:w-6"
                   aria-hidden="true"
                 >
                   <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
                 </svg>
               </span>
-              <span className="text-base font-bold tracking-tight whitespace-nowrap text-[var(--ink-primary)] sm:text-lg">
+              <span className="text-base font-bold tracking-tight whitespace-nowrap text-[var(--ink-primary)] 2xl:text-lg">
                 KoshAI
               </span>
             </Link>
 
             <nav
               aria-label="Primary Navigation"
-              className="hidden items-center gap-0.5 whitespace-nowrap lg:flex xl:gap-1"
+              className="hidden items-center gap-0.5 whitespace-nowrap lg:flex"
             >
               <Link
                 to="/"
-                className="shrink-0 rounded-xl px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+                className="shrink-0 rounded-xl px-2 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] 2xl:px-2.5 2xl:text-sm"
               >
                 AI Tools
               </Link>
 
               <Link
                 to="/?type=agent#directory"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl px-2 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] 2xl:gap-1.5 2xl:px-2.5 2xl:text-sm"
               >
                 <Bot className="h-3.5 w-3.5 text-[var(--ink-primary)]" aria-hidden="true" />
                 <span>AI Agents</span>
               </Link>
 
+              <button
+                type="button"
+                onClick={() => setMatcherOpen(true)}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] 2xl:gap-1.5 2xl:px-2.5 2xl:text-sm"
+              >
+                <Compass className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                <span>Discover Agents</span>
+              </button>
+
               <Link
                 to="/about"
-                className="flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+                className="flex shrink-0 items-center gap-1.5 rounded-xl px-2 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] 2xl:px-2.5 2xl:text-sm"
               >
                 <span>Methodology</span>
-                <span className="hidden h-5 items-center rounded-full bg-[var(--accent-primary)] px-2 text-[10px] font-semibold text-[var(--accent-contrast)] xl:inline-flex">
+                <span className="hidden h-5 items-center rounded-full bg-[var(--accent-primary)] px-2 text-[10px] font-semibold text-[var(--accent-contrast)] 2xl:inline-flex">
                   E-E-A-T
                 </span>
               </Link>
@@ -200,7 +218,7 @@ export function Header({
                   aria-expanded={megaMenuOpen}
                   aria-haspopup="true"
                   className={cn(
-                    'inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
+                    'inline-flex cursor-pointer items-center gap-1 rounded-xl px-2 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors 2xl:px-2.5 2xl:text-sm',
                     megaMenuOpen
                       ? 'bg-[var(--surface-subtle)] text-[var(--ink-primary)]'
                       : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]',
@@ -219,19 +237,19 @@ export function Header({
 
               <Link
                 to="/dashboard"
-                className="shrink-0 rounded-xl px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+                className="shrink-0 rounded-xl px-2 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] 2xl:px-2.5 2xl:text-sm"
               >
                 Dashboard
               </Link>
             </nav>
           </div>
 
-          {/* Right: Quick Search, GitHub, Theme, Profile, Submit Tool CTA */}
-          <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
+          {/* Right: Quick Search, GitHub, Theme EditBadge, Profile, Add New Disclosure */}
+          <div className="hidden shrink-0 items-center gap-1 lg:flex 2xl:gap-1.5">
             {showSearch ? (
-              <div className="relative mr-0.5 flex w-44 items-center xl:w-52">
+              <div className="relative flex w-32 items-center 2xl:mr-0.5 2xl:w-40">
                 <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]"
+                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)] 2xl:left-3"
                   aria-hidden="true"
                 />
                 <input
@@ -240,7 +258,7 @@ export function Header({
                   onChange={(e) => onSearchChange(e.target.value)}
                   placeholder="Search tools..."
                   aria-label="Search AI tools"
-                  className="h-9 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] pr-14 pl-8 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:border-[var(--ink-primary)] focus:bg-[var(--surface-card)] focus:outline-none"
+                  className="h-9 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] pr-11 pl-7 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:border-[var(--ink-primary)] focus:bg-[var(--surface-card)] focus:outline-none 2xl:pr-14 2xl:pl-8"
                 />
                 <button
                   type="button"
@@ -279,19 +297,11 @@ export function Header({
               <GithubMark className="h-5 w-5" />
             </a>
 
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
-              aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
-            >
-              {resolvedTheme === 'dark' ? (
-                <Sun className="h-5 w-5" aria-hidden="true" />
-              ) : (
-                <Moon className="h-5 w-5" aria-hidden="true" />
-              )}
-            </button>
+            <ThemeEditBadge
+              theme={theme}
+              resolvedTheme={resolvedTheme}
+              onSelectTheme={setTheme}
+            />
 
             <button
               type="button"
@@ -302,7 +312,7 @@ export function Header({
                   : 'Set up your profile'
               }
               aria-label="Open profile settings"
-              className="mr-1 inline-flex h-9 w-9 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[11px] font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
+              className="mr-0.5 inline-flex h-9 w-9 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[11px] font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
             >
               {sanitizeHttpUrl(profile.avatarUrl) ? (
                 <img
@@ -319,14 +329,13 @@ export function Header({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={onOpenSubmitModal}
-              className="tactile-press inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 text-xs font-semibold whitespace-nowrap text-[var(--accent-contrast)] shadow-xs transition-opacity hover:opacity-90"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Submit Tool</span>
-            </button>
+            <CreateNewDisclosure
+              triggerLabel="Add New"
+              layoutMode="popover"
+              onSelect={(item) =>
+                onOpenSubmitModal(item.id as AddNewEntityKind)
+              }
+            />
           </div>
 
           {/* Mobile Controls (Navigation2 Mobile Row) */}
@@ -350,18 +359,12 @@ export function Header({
               <GithubMark className="h-5 w-5" />
             </a>
 
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
-            >
-              {resolvedTheme === 'dark' ? (
-                <Sun className="h-5 w-5" aria-hidden="true" />
-              ) : (
-                <Moon className="h-5 w-5" aria-hidden="true" />
-              )}
-            </button>
+            <ThemeEditBadge
+              theme={theme}
+              resolvedTheme={resolvedTheme}
+              onSelectTheme={setTheme}
+              compact
+            />
 
             <button
               type="button"
@@ -554,6 +557,17 @@ export function Header({
                 <Bot className="h-4 w-4 text-[var(--ink-primary)]" aria-hidden="true" />
                 <span>AI Agents</span>
               </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setMatcherOpen(true);
+                }}
+                className="flex cursor-pointer items-center gap-2 py-2 text-left text-base font-medium text-[var(--ink-primary)]"
+              >
+                <Compass className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+                <span>Discover Agents</span>
+              </button>
               <Link
                 to="/about"
                 onClick={() => setMobileMenuOpen(false)}
@@ -616,6 +630,16 @@ export function Header({
             </div>
 
             <div className="mt-auto flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[var(--ink-muted)]">
+                  Theme
+                </span>
+                <ThemeEditBadge
+                  theme={theme}
+                  resolvedTheme={resolvedTheme}
+                  onSelectTheme={setTheme}
+                />
+              </div>
               <a
                 href={GITHUB_URL}
                 target="_blank"
@@ -625,17 +649,14 @@ export function Header({
                 <GithubMark className="h-4 w-4" />
                 <span>GitHub Repositories</span>
               </a>
-              <button
-                type="button"
-                onClick={() => {
+              <CreateNewDisclosure
+                triggerLabel="Add New"
+                layoutMode="inline"
+                onSelect={(item) => {
                   setMobileMenuOpen(false);
-                  onOpenSubmitModal();
+                  onOpenSubmitModal(item.id as AddNewEntityKind);
                 }}
-                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-contrast)]"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>Submit Tool</span>
-              </button>
+              />
             </div>
           </div>
         </div>
@@ -646,6 +667,15 @@ export function Header({
           <LazyCommandSearchDialog
             isOpen={commandOpen}
             onClose={() => setCommandOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {matcherOpen && (
+        <Suspense fallback={null}>
+          <LazyAgentMatcherModal
+            isOpen={matcherOpen}
+            onClose={() => setMatcherOpen(false)}
           />
         </Suspense>
       )}

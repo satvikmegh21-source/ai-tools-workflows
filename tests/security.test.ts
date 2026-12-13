@@ -295,4 +295,22 @@ describe('Application Security Controls', () => {
       }
     }
   });
+
+  it('rejects malformed interface filters and invalid slugs on /api/tools/compare', async () => {
+    const badIfaceRes = await fetch(
+      `${baseUrl}/api/tools?interface=cli;DROP TABLE tools`,
+    );
+    assert.equal(badIfaceRes.status, 400);
+    const badIfaceBody = await badIfaceRes.json();
+    assert.equal(badIfaceBody.ok, false);
+    assert.equal(badIfaceBody.code, 'INVALID_QUERY');
+
+    const badCompareRes = await fetch(
+      `${baseUrl}/api/tools/compare?tools=cursor,../../etc/passwd`,
+    );
+    assert.equal(badCompareRes.status, 400);
+    const badCompareBody = await badCompareRes.json();
+    assert.equal(badCompareBody.ok, false);
+    assert.equal(badCompareBody.code, 'INVALID_QUERY');
+  });
 });

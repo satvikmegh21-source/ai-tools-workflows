@@ -34,8 +34,10 @@ import {
 } from '@/components/watermelon/LandingMotion';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 
+import type { AddNewEntityKind } from '@/components/watermelon/create-new-disclosure';
+
 interface CategoryPageProps {
-  onOpenSubmitModal: () => void;
+  onOpenSubmitModal: (preset?: AddNewEntityKind) => void;
   upvotedSlugs: Set<string>;
   onRecordUpvote: (slug: string) => void;
   initialData?: InitialRouteData;

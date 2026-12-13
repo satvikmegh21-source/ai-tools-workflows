@@ -39,11 +39,13 @@ import { TOOL_CATEGORIES, type Tool } from '@shared/types';
 import { fetchSubscriberCount, fetchTools } from '@/api/client';
 import { ToolMonogram } from '@/components/ToolMonogram';
 import { useTheme, type ThemeMode } from '@/context/ThemeProvider';
+import { ThemeEditBadge } from '@/components/watermelon/edit-badge';
+import type { AddNewEntityKind } from '@/components/watermelon/create-new-disclosure';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { cn } from '@/lib/utils';
 
 interface DashboardPageProps {
-  onOpenSubmitModal: () => void;
+  onOpenSubmitModal: (preset?: AddNewEntityKind) => void;
 }
 
 type DashboardSection = 'overview' | 'tools' | 'profile' | 'settings';
@@ -66,7 +68,7 @@ function getInitials(name: string): string {
 }
 
 export function DashboardPage({ onOpenSubmitModal }: DashboardPageProps) {
-  const { theme, resolvedTheme, setTheme, toggleTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const { profile, settings, updateSettings, setProfileModalOpen } =
     useWorkspace();
 
@@ -249,27 +251,15 @@ export function DashboardPage({ onOpenSubmitModal }: DashboardPageProps) {
 
       {/* Sidebar Footer: Theme, Profile, Visit Website */}
       <div className="space-y-2 border-t border-[var(--border-subtle)] p-3">
-        <button
-          type="button"
-          onClick={toggleTheme}
-          title={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
-          aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
-          className={cn(
-            'flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]',
-            sidebarCollapsed && 'justify-center px-0',
-          )}
-        >
-          {resolvedTheme === 'dark' ? (
-            <Sun className="h-4 w-4 shrink-0" />
-          ) : (
-            <Moon className="h-4 w-4 shrink-0" />
-          )}
-          {!sidebarCollapsed && (
-            <span>
-              Theme: {resolvedTheme === 'dark' ? 'Dark' : 'Light'}
-            </span>
-          )}
-        </button>
+        <div className={cn('flex', sidebarCollapsed ? 'justify-center' : 'justify-start')}>
+          <ThemeEditBadge
+            theme={theme}
+            resolvedTheme={resolvedTheme}
+            onSelectTheme={setTheme}
+            compact={sidebarCollapsed}
+            align="left"
+          />
+        </div>
 
         <button
           type="button"
@@ -401,21 +391,12 @@ export function DashboardPage({ onOpenSubmitModal }: DashboardPageProps) {
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle website theme"
-              className="tactile-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
-            >
-              {resolvedTheme === 'dark' ? (
-                <Sun className="h-3.5 w-3.5" />
-              ) : (
-                <Moon className="h-3.5 w-3.5" />
-              )}
-              <span className="hidden lg:inline">
-                {resolvedTheme === 'dark' ? 'Light' : 'Dark'}
-              </span>
-            </button>
+            <ThemeEditBadge
+              theme={theme}
+              resolvedTheme={resolvedTheme}
+              onSelectTheme={setTheme}
+              compact
+            />
 
             <button
               type="button"
@@ -456,11 +437,11 @@ export function DashboardPage({ onOpenSubmitModal }: DashboardPageProps) {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={onOpenSubmitModal}
+                onClick={() => onOpenSubmitModal()}
                 className="tactile-press inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-contrast)]"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>Submit Tool</span>
+                <span>Add New</span>
               </button>
             </div>
           </div>

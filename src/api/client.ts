@@ -5,6 +5,7 @@ import type {
   EntryType,
   SortOption,
   Tool,
+  ToolInterface,
   ToolWithGuide,
   ToolsListResponse,
   UpdateToolPayload,
@@ -33,13 +34,15 @@ export interface ListToolsParams {
   sort?: SortOption;
   page?: number;
   limit?: number;
+  openSource?: boolean;
+  freeOrByok?: boolean;
+  local?: boolean;
+  mcp?: boolean;
+  interfaces?: ToolInterface[];
   signal?: AbortSignal;
 }
 
-export async function fetchTools(
-  params: ListToolsParams = {},
-): Promise<ToolsListResponse> {
-  const qs = new URLSearchParams();
+function appendFilterParams(qs: URLSearchParams, params: ListToolsParams) {
   if (params.search?.trim()) qs.set('search', params.search.trim());
   if (params.category && params.category !== 'All') {
     qs.set('category', params.category);
@@ -53,6 +56,20 @@ export async function fetchTools(
   if (params.sort) qs.set('sort', params.sort);
   if (params.page) qs.set('page', String(params.page));
   if (params.limit) qs.set('limit', String(params.limit));
+  if (params.openSource) qs.set('openSource', '1');
+  if (params.freeOrByok) qs.set('freeOrByok', '1');
+  if (params.local) qs.set('local', '1');
+  if (params.mcp) qs.set('mcp', '1');
+  if (params.interfaces && params.interfaces.length > 0) {
+    qs.set('interface', params.interfaces.join(','));
+  }
+}
+
+export async function fetchTools(
+  params: ListToolsParams = {},
+): Promise<ToolsListResponse> {
+  const qs = new URLSearchParams();
+  appendFilterParams(qs, params);
 
   const query = qs.toString();
   const routePath = `/api/tools${query ? `?${query}` : ''}`;
@@ -68,16 +85,7 @@ export async function fetchAgents(
   params: Omit<ListToolsParams, 'entryType'> = {},
 ): Promise<ToolsListResponse> {
   const qs = new URLSearchParams();
-  if (params.search?.trim()) qs.set('search', params.search.trim());
-  if (params.category && params.category !== 'All') {
-    qs.set('category', params.category);
-  }
-  if (params.pricing && params.pricing !== 'All') {
-    qs.set('pricing', params.pricing);
-  }
-  if (params.sort) qs.set('sort', params.sort);
-  if (params.page) qs.set('page', String(params.page));
-  if (params.limit) qs.set('limit', String(params.limit));
+  appendFilterParams(qs, params);
 
   const query = qs.toString();
   const routePath = `/api/agents${query ? `?${query}` : ''}`;
@@ -87,6 +95,25 @@ export async function fetchAgents(
     'Failed to fetch AI agents',
   );
   return normalizeToolsListResponse(raw, routePath, params.limit ?? 12);
+}
+
+export async function fetchCompareTools(
+  slugs: string[],
+  signal?: AbortSignal,
+): Promise<ToolWithGuide[]> {
+  const cleaned = Array.from(
+    new Set(slugs.map((s) => s.trim().toLowerCase()).filter(Boolean)),
+  ).slice(0, 4);
+  if (cleaned.length === 0) return [];
+
+  const routePath = `/api/tools/compare?tools=${encodeURIComponent(cleaned.join(','))}`;
+  const data = await apiFetchJson<{ tools?: ToolWithGuide[] } | ToolWithGuide[]>(
+    routePath,
+    { signal },
+    'Failed to load tools for comparison',
+  );
+  if (Array.isArray(data)) return data;
+  return Array.isArray(data.tools) ? data.tools : [];
 }
 
 export async function fetchToolBySlug(
