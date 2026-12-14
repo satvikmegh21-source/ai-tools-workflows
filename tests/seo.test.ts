@@ -56,6 +56,9 @@ describe('Technical SEO, SSR & Crawlability', () => {
 
     assert.equal(countH1Tags(html), 1, 'Home route must contain exactly 1 <h1>');
     assert.match(html, /<meta name="google-site-verification" content="Mb4v9UC83mAoi8pbMud3e4ovkvoqjuRhgZpbDEEtYQg" \/>/);
+    assert.match(html, /<link rel="icon" type="image\/png" href="\/logo\.png" sizes="32x32" \/>/);
+    assert.match(html, /<link rel="icon" type="image\/png" href="\/logo\.png" sizes="16x16" \/>/);
+    assert.match(html, /<link rel="apple-touch-icon" href="\/logo\.png" \/>/);
     assert.match(html, /<link rel="canonical" href="http:\/\/localhost:3001\/" \/>/);
     assert.match(html, /<meta name="description" content="[^"]+"/);
     assert.match(html, /href="\/guide\/claude-sonnet"/);
@@ -83,6 +86,9 @@ describe('Technical SEO, SSR & Crawlability', () => {
     assert.equal(res.status, 200);
     const html = await res.text();
     assert.match(html, /<meta name="google-site-verification" content="Mb4v9UC83mAoi8pbMud3e4ovkvoqjuRhgZpbDEEtYQg" \/>/);
+    assert.match(html, /<link rel="icon" type="image\/png" href="\/logo\.png" sizes="32x32" \/>/);
+    assert.match(html, /<link rel="icon" type="image\/png" href="\/logo\.png" sizes="16x16" \/>/);
+    assert.match(html, /<link rel="apple-touch-icon" href="\/logo\.png" \/>/);
     assert.match(html, /<link rel="canonical" href="http:\/\/localhost:3001\/" \/>/);
   });
 
