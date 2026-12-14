@@ -55,6 +55,7 @@ describe('Technical SEO, SSR & Crawlability', () => {
     const html = await res.text();
 
     assert.equal(countH1Tags(html), 1, 'Home route must contain exactly 1 <h1>');
+    assert.match(html, /<meta name="google-site-verification" content="Mb4v9UC83mAoi8pbMud3e4ovkvoqjuRhgZpbDEEtYQg" \/>/);
     assert.match(html, /<link rel="canonical" href="http:\/\/localhost:3001\/" \/>/);
     assert.match(html, /<meta name="description" content="[^"]+"/);
     assert.match(html, /href="\/guide\/claude-sonnet"/);
@@ -81,6 +82,7 @@ describe('Technical SEO, SSR & Crawlability', () => {
     const res = await fetch(`${baseUrl}/?category=Coding+%26+Dev&pricing=Freemium`);
     assert.equal(res.status, 200);
     const html = await res.text();
+    assert.match(html, /<meta name="google-site-verification" content="Mb4v9UC83mAoi8pbMud3e4ovkvoqjuRhgZpbDEEtYQg" \/>/);
     assert.match(html, /<link rel="canonical" href="http:\/\/localhost:3001\/" \/>/);
   });
 
