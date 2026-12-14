@@ -56,9 +56,9 @@ describe('Technical SEO, SSR & Crawlability', () => {
 
     assert.equal(countH1Tags(html), 1, 'Home route must contain exactly 1 <h1>');
     assert.match(html, /<meta name="google-site-verification" content="Mb4v9UC83mAoi8pbMud3e4ovkvoqjuRhgZpbDEEtYQg" \/>/);
-    assert.match(html, /<link rel="icon" type="image\/png" href="\/logo\.png" sizes="32x32" \/>/);
-    assert.match(html, /<link rel="icon" type="image\/png" href="\/logo\.png" sizes="16x16" \/>/);
-    assert.match(html, /<link rel="apple-touch-icon" href="\/logo\.png" \/>/);
+    assert.match(html, /<link rel="icon" type="image\/png" href="\/logo\.png\?v=2" \/>/);
+    assert.match(html, /<link rel="shortcut icon" href="\/logo\.png\?v=2" \/>/);
+    assert.match(html, /<link rel="apple-touch-icon" href="\/logo\.png\?v=2" \/>/);
     assert.match(html, /<link rel="canonical" href="http:\/\/localhost:3001\/" \/>/);
     assert.match(html, /<meta name="description" content="[^"]+"/);
     assert.match(html, /href="\/guide\/claude-sonnet"/);
@@ -86,9 +86,9 @@ describe('Technical SEO, SSR & Crawlability', () => {
     assert.equal(res.status, 200);
     const html = await res.text();
     assert.match(html, /<meta name="google-site-verification" content="Mb4v9UC83mAoi8pbMud3e4ovkvoqjuRhgZpbDEEtYQg" \/>/);
-    assert.match(html, /<link rel="icon" type="image\/png" href="\/logo\.png" sizes="32x32" \/>/);
-    assert.match(html, /<link rel="icon" type="image\/png" href="\/logo\.png" sizes="16x16" \/>/);
-    assert.match(html, /<link rel="apple-touch-icon" href="\/logo\.png" \/>/);
+    assert.match(html, /<link rel="icon" type="image\/png" href="\/logo\.png\?v=2" \/>/);
+    assert.match(html, /<link rel="shortcut icon" href="\/logo\.png\?v=2" \/>/);
+    assert.match(html, /<link rel="apple-touch-icon" href="\/logo\.png\?v=2" \/>/);
     assert.match(html, /<link rel="canonical" href="http:\/\/localhost:3001\/" \/>/);
   });
 
@@ -300,5 +300,19 @@ describe('Technical SEO, SSR & Crawlability', () => {
     assert.match(homeHtml, /Popular Searches &amp; Collections/);
     assert.match(homeHtml, /href="\/best\/open-source-ai-agents"/);
     assert.match(homeHtml, /href="\/alternatives\/cursor"/);
+
+    // Raw PNG/ICO favicon endpoints return image bytes (never HTML fallback)
+    const logoRes = await fetch(`${baseUrl}/logo.png?v=2`);
+    assert.equal(logoRes.status, 200);
+    assert.match(logoRes.headers.get('content-type') ?? '', /image\/png/i);
+    const logoBuf = Buffer.from(await logoRes.arrayBuffer());
+    assert.ok(logoBuf.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])));
+
+    const icoRes = await fetch(`${baseUrl}/favicon.ico`);
+    assert.equal(icoRes.status, 200);
+    assert.match(
+      icoRes.headers.get('content-type') ?? '',
+      /image\/(x-icon|vnd\.microsoft\.icon|png)/i,
+    );
   });
 });

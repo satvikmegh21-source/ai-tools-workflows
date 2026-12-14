@@ -728,6 +728,14 @@ Multi-agent
       'SPA fallback must not capture static /assets/* files',
     );
     assert.ok(
+      !new RegExp(`^${spaFallback.source.replace(/^\//, '')}$`).test('logo.png'),
+      'SPA fallback must not capture /logo.png',
+    );
+    assert.ok(
+      !new RegExp(`^${spaFallback.source.replace(/^\//, '')}$`).test('favicon.ico'),
+      'SPA fallback must not capture /favicon.ico',
+    );
+    assert.ok(
       vercelConfig.headers?.some((h) => h.source === '/api/(.*)'),
       'vercel.json should declare no-store headers on /api/(.*)',
     );

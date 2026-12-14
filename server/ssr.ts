@@ -61,7 +61,7 @@ export function getHtmlTemplate(): string {
     }
   }
 
-  return `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><!--app-head--><!--SSR_JSON_LD--></head><body><div id="root"><!--app-html--></div><!--app-data--></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><link rel="icon" type="image/png" href="/logo.png?v=2" /><link rel="shortcut icon" href="/logo.png?v=2" /><link rel="apple-touch-icon" href="/logo.png?v=2" /><!--app-head--><!--SSR_JSON_LD--></head><body><div id="root"><!--app-html--></div><!--app-data--></body></html>`;
 }
 
 async function getRenderFn(): Promise<RenderFn | null> {

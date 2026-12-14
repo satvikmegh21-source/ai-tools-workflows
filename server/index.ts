@@ -371,6 +371,44 @@ export function createApp(toolDb: ToolDatabase) {
     }),
   );
 
+  app.get('/logo.png', (_req, res, next) => {
+    const candidates = [
+      path.resolve(process.cwd(), 'dist', 'client', 'logo.png'),
+      path.resolve(process.cwd(), 'public', 'logo.png'),
+      path.resolve(process.cwd(), 'image', 'logo.png'),
+    ];
+    const target = candidates.find((candidate) => fs.existsSync(candidate));
+    if (!target) {
+      next();
+      return;
+    }
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.type('image/png').sendFile(target);
+  });
+
+  app.get('/favicon.ico', (_req, res, next) => {
+    const icoCandidates = [
+      path.resolve(process.cwd(), 'dist', 'client', 'favicon.ico'),
+      path.resolve(process.cwd(), 'public', 'favicon.ico'),
+    ];
+    const icoTarget = icoCandidates.find((candidate) => fs.existsSync(candidate));
+    if (icoTarget) {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.type('image/x-icon').sendFile(icoTarget);
+      return;
+    }
+    const pngFallback = [
+      path.resolve(process.cwd(), 'dist', 'client', 'logo.png'),
+      path.resolve(process.cwd(), 'public', 'logo.png'),
+    ].find((candidate) => fs.existsSync(candidate));
+    if (pngFallback) {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.type('image/png').sendFile(pngFallback);
+      return;
+    }
+    next();
+  });
+
   const clientDistDir = path.resolve(process.cwd(), 'dist', 'client');
   if (fs.existsSync(clientDistDir)) {
     app.use(
@@ -526,7 +564,9 @@ export async function handleServerlessRequest(
       req.url &&
       !req.url.startsWith('/api') &&
       req.url !== '/sitemap.xml' &&
-      req.url !== '/robots.txt'
+      req.url !== '/robots.txt' &&
+      !req.url.startsWith('/logo.png') &&
+      !req.url.startsWith('/favicon.ico')
     ) {
       req.url = req.url.startsWith('/') ? `/api${req.url}` : `/api/${req.url}`;
     }
