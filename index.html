@@ -1,64 +1,55 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="google-site-verification" content="Mb4v9UC83mAoi8pbMud3e4ovkvoqjuRhgZpbDEEtYQg" />
-    <script>
-      (function () {
-        try {
-          var t = localStorage.getItem('koshai_theme');
-          var isDark =
-            t === 'dark' ||
-            ((!t || t === 'system') &&
-              window.matchMedia &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches);
-          if (t === 'dark' || (t === 'system' && isDark)) {
-            document.documentElement.classList.add('dark');
-            document.documentElement.style.colorScheme = 'dark';
-          }
-        } catch (e) {}
-      })();
-    </script>
-    <!--app-head-->
-    <title>KoshAI — AI Tools, Autonomous Agents &amp; Developer Workflows (2026)</title>
-    <meta
-      name="description"
-      content="Browse curated AI tools, autonomous coding agents, MCP servers, and local Ollama developer workflows with setup playbooks and copy-ready prompts."
-    />
-    <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="https://koshai-orcin.vercel.app/" />
-    <meta
-      property="og:title"
-      content="KoshAI — AI Tools, Autonomous Agents &amp; Developer Workflows (2026)"
-    />
-    <meta
-      property="og:description"
-      content="Browse curated AI tools, autonomous coding agents, MCP servers, and local Ollama developer workflows with setup playbooks and copy-ready prompts."
-    />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://koshai-orcin.vercel.app/" />
-    <meta property="og:site_name" content="KoshAI" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta
-      name="twitter:title"
-      content="KoshAI — AI Tools, Autonomous Agents &amp; Developer Workflows (2026)"
-    />
-    <meta
-      name="twitter:description"
-      content="Browse curated AI tools, autonomous coding agents, MCP servers, and local Ollama developer workflows with setup playbooks and copy-ready prompts."
-    />
-    <!--SSR_JSON_LD-->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
-  </head>
-  <body class="bg-[var(--surface-page)] text-[var(--ink-primary)] antialiased selection:bg-[#0F172A] selection:text-white dark:selection:bg-white dark:selection:text-[#0B0B0D]">
-    <div id="root"><!--app-html--></div>
-    <!--app-data-->
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+
+<head>
+  <meta name="google-site-verification" content="Mb4v9UC83mAoi8pbMud3e4ovkvoqjuRhgZpbDEEtYQg" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('koshai_theme');
+        var isDark =
+          t === 'dark' ||
+          ((!t || t === 'system') &&
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (t === 'dark' || (t === 'system' && isDark)) {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = 'dark';
+        }
+      } catch (e) { }
+    })();
+  </script>
+  <!--app-head-->
+  <title>KoshAI — AI Tools, Autonomous Agents &amp; Developer Workflows (2026)</title>
+  <meta name="description"
+    content="Browse curated AI tools, autonomous coding agents, MCP servers, and local Ollama developer workflows with setup playbooks and copy-ready prompts." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://koshai-orcin.vercel.app/" />
+  <meta property="og:title" content="KoshAI — AI Tools, Autonomous Agents &amp; Developer Workflows (2026)" />
+  <meta property="og:description"
+    content="Browse curated AI tools, autonomous coding agents, MCP servers, and local Ollama developer workflows with setup playbooks and copy-ready prompts." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://koshai-orcin.vercel.app/" />
+  <meta property="og:site_name" content="KoshAI" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="KoshAI — AI Tools, Autonomous Agents &amp; Developer Workflows (2026)" />
+  <meta name="twitter:description"
+    content="Browse curated AI tools, autonomous coding agents, MCP servers, and local Ollama developer workflows with setup playbooks and copy-ready prompts." />
+  <!--SSR_JSON_LD-->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet" />
+</head>
+
+<body
+  class="bg-[var(--surface-page)] text-[var(--ink-primary)] antialiased selection:bg-[#0F172A] selection:text-white dark:selection:bg-white dark:selection:text-[#0B0B0D]">
+  <div id="root"><!--app-html--></div>
+  <!--app-data-->
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
 </html>
