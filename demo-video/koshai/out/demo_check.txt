@@ -1,0 +1,10 @@
+OK   duration 41.50s (limit 60 s), 6.8 MB
+OK   video h264 1920x1080 yuv420p 30/1
+OK   audio aac 48000 Hz 2 ch
+OK   loudness -20.0 LUFS (target -20)
+WARN recorder filtering: "at": word "open source" is not in this scene's voice line
+WARN recorder filtering: "at": word "free tier" is not in this scene's voice line
+WARN recorder filtering: "at": word "local models" is not in this scene's voice line
+WARN recorder filtering: "at": "MCP" wanted at 4.55s, actions only got there at 5.43s
+WARN scene hook: the picture does not change (static page? check the sheet)
+OK   contact sheets: /home/satvik/Documents/projects resume/Project1 Ai library/demo-video/koshai/out/demo_sheet.png and /home/satvik/Documents/projects resume/Project1 Ai library/demo-video/koshai/out/demo_scenes.png (look at them)

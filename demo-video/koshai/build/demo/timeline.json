@@ -1,0 +1,630 @@
+{
+ "name": "demo",
+ "total": 41.5,
+ "voice": {
+  "mode": "none"
+ },
+ "draft": false,
+ "scenes": [
+  {
+   "id": "hook",
+   "voice": "Building AI workflows? KoshAI curates the tools, agents, and playbooks that actually work.",
+   "start": 0.0,
+   "dur": 6.833333333333333,
+   "pre": 0.4,
+   "words": [
+    [
+     "Building",
+     0.0,
+     0.524
+    ],
+    [
+     "AI",
+     0.57,
+     0.744
+    ],
+    [
+     "workflows?",
+     0.759,
+     1.4
+    ],
+    [
+     "KoshAI",
+     1.656,
+     2.063
+    ],
+    [
+     "curates",
+     2.099,
+     2.565
+    ],
+    [
+     "the",
+     2.605,
+     2.838
+    ],
+    [
+     "tools,",
+     2.858,
+     3.266
+    ],
+    [
+     "agents,",
+     3.381,
+     3.847
+    ],
+    [
+     "and",
+     3.968,
+     4.201
+    ],
+    [
+     "playbooks",
+     4.221,
+     4.803
+    ],
+    [
+     "that",
+     4.854,
+     5.145
+    ],
+    [
+     "actually",
+     5.17,
+     5.694
+    ],
+    [
+     "work.",
+     5.74,
+     6.089
+    ]
+   ],
+   "audio": null
+  },
+  {
+   "id": "hero",
+   "voice": "The hero shows hands-on tested AI platforms with direct links, setup playbooks, and copy-ready prompts verified on real work.",
+   "start": 6.8333,
+   "dur": 8.666666666666666,
+   "pre": 0.2,
+   "words": [
+    [
+     "The",
+     0.0,
+     0.233
+    ],
+    [
+     "hero",
+     0.253,
+     0.544
+    ],
+    [
+     "shows",
+     0.57,
+     0.919
+    ],
+    [
+     "hands-on",
+     0.949,
+     1.473
+    ],
+    [
+     "tested",
+     1.519,
+     1.927
+    ],
+    [
+     "AI",
+     1.962,
+     2.137
+    ],
+    [
+     "platforms",
+     2.152,
+     2.734
+    ],
+    [
+     "with",
+     2.785,
+     3.076
+    ],
+    [
+     "direct",
+     3.101,
+     3.509
+    ],
+    [
+     "links,",
+     3.544,
+     3.952
+    ],
+    [
+     "setup",
+     4.067,
+     4.417
+    ],
+    [
+     "playbooks,",
+     4.447,
+     5.088
+    ],
+    [
+     "and",
+     5.223,
+     5.456
+    ],
+    [
+     "copy-ready",
+     5.476,
+     6.117
+    ],
+    [
+     "prompts",
+     6.173,
+     6.638
+    ],
+    [
+     "verified",
+     6.679,
+     7.203
+    ],
+    [
+     "on",
+     7.249,
+     7.423
+    ],
+    [
+     "real",
+     7.438,
+     7.73
+    ],
+    [
+     "work.",
+     7.755,
+     8.104
+    ]
+   ],
+   "audio": null
+  },
+  {
+   "id": "directory",
+   "voice": "Switch to the directory to browse AI tools and autonomous agents with filtering options.",
+   "start": 15.5,
+   "dur": 6.133333333333334,
+   "pre": 0.2,
+   "words": [
+    [
+     "Switch",
+     0.0,
+     0.408
+    ],
+    [
+     "to",
+     0.443,
+     0.618
+    ],
+    [
+     "the",
+     0.633,
+     0.866
+    ],
+    [
+     "directory",
+     0.886,
+     1.468
+    ],
+    [
+     "to",
+     1.519,
+     1.694
+    ],
+    [
+     "browse",
+     1.709,
+     2.116
+    ],
+    [
+     "AI",
+     2.152,
+     2.327
+    ],
+    [
+     "tools",
+     2.342,
+     2.691
+    ],
+    [
+     "and",
+     2.722,
+     2.954
+    ],
+    [
+     "autonomous",
+     2.975,
+     3.615
+    ],
+    [
+     "agents",
+     3.671,
+     4.078
+    ],
+    [
+     "with",
+     4.114,
+     4.405
+    ],
+    [
+     "filtering",
+     4.43,
+     5.013
+    ],
+    [
+     "options.",
+     5.063,
+     5.587
+    ]
+   ],
+   "audio": null
+  },
+  {
+   "id": "filtering",
+   "voice": "Filter by pricing, then open source, free tier, local models, and MCP support.",
+   "start": 21.6333,
+   "dur": 7.0,
+   "pre": 0.2,
+   "words": [
+    [
+     "Filter",
+     0.0,
+     0.408
+    ],
+    [
+     "by",
+     0.443,
+     0.618
+    ],
+    [
+     "pricing,",
+     0.633,
+     1.157
+    ],
+    [
+     "then",
+     1.283,
+     1.574
+    ],
+    [
+     "open",
+     1.599,
+     1.89
+    ],
+    [
+     "source,",
+     1.915,
+     2.381
+    ],
+    [
+     "free",
+     2.502,
+     2.793
+    ],
+    [
+     "tier,",
+     2.818,
+     3.168
+    ],
+    [
+     "local",
+     3.278,
+     3.627
+    ],
+    [
+     "models,",
+     3.658,
+     4.124
+    ],
+    [
+     "and",
+     4.244,
+     4.477
+    ],
+    [
+     "MCP",
+     4.497,
+     4.73
+    ],
+    [
+     "support.",
+     4.75,
+     5.274
+    ]
+   ],
+   "audio": null
+  },
+  {
+   "id": "toolcard",
+   "voice": "Each tool card shows the logo, category, pricing, and upvotes. Real community upvotes stored persistently.",
+   "start": 28.6333,
+   "dur": 7.7,
+   "pre": 0.2,
+   "words": [
+    [
+     "Each",
+     0.0,
+     0.291
+    ],
+    [
+     "tool",
+     0.316,
+     0.608
+    ],
+    [
+     "card",
+     0.633,
+     0.924
+    ],
+    [
+     "shows",
+     0.949,
+     1.299
+    ],
+    [
+     "the",
+     1.329,
+     1.562
+    ],
+    [
+     "logo,",
+     1.582,
+     1.932
+    ],
+    [
+     "category,",
+     2.042,
+     2.624
+    ],
+    [
+     "pricing,",
+     2.755,
+     3.279
+    ],
+    [
+     "and",
+     3.405,
+     3.637
+    ],
+    [
+     "upvotes.",
+     3.658,
+     4.182
+    ],
+    [
+     "Real",
+     4.427,
+     4.718
+    ],
+    [
+     "community",
+     4.744,
+     5.326
+    ],
+    [
+     "upvotes",
+     5.377,
+     5.843
+    ],
+    [
+     "stored",
+     5.883,
+     6.291
+    ],
+    [
+     "persistently.",
+     6.326,
+     7.141
+    ]
+   ],
+   "audio": null
+  },
+  {
+   "id": "end",
+   "voice": "KoshAI. Build smarter. Automate faster. Think bigger.",
+   "start": 36.3333,
+   "dur": 5.166666666666667,
+   "pre": 0.2,
+   "words": [
+    [
+     "KoshAI.",
+     0.0,
+     0.466
+    ],
+    [
+     "Build",
+     0.706,
+     1.056
+    ],
+    [
+     "smarter.",
+     1.086,
+     1.61
+    ],
+    [
+     "Automate",
+     1.856,
+     2.38
+    ],
+    [
+     "faster.",
+     2.425,
+     2.891
+    ],
+    [
+     "Think",
+     3.132,
+     3.481
+    ],
+    [
+     "bigger.",
+     3.511,
+     3.977
+    ]
+   ],
+   "audio": null
+  }
+ ],
+ "captions": [
+  {
+   "text": "Building AI workflows?",
+   "t0": 0.35000000000000003,
+   "t1": 2.0060000000000002,
+   "scene": "hook"
+  },
+  {
+   "text": "KoshAI curates the tools, agents, and playbooks that actually work.",
+   "t0": 2.0060000000000002,
+   "t1": 6.833333333333333,
+   "scene": "hook"
+  },
+  {
+   "text": "The hero shows hands-on tested AI platforms with direct",
+   "t0": 6.983300000000001,
+   "t1": 10.5273,
+   "scene": "hero"
+  },
+  {
+   "text": "links, setup playbooks, and copy-ready prompts verified on real work.",
+   "t0": 10.5273,
+   "t1": 15.499966666666666,
+   "scene": "hero"
+  },
+  {
+   "text": "Switch to the directory to browse AI tools and",
+   "t0": 15.649999999999999,
+   "t1": 18.625,
+   "scene": "directory"
+  },
+  {
+   "text": "autonomous agents with filtering options.",
+   "t0": 18.625,
+   "t1": 21.633333333333333,
+   "scene": "directory"
+  },
+  {
+   "text": "Filter by pricing, then open source,",
+   "t0": 21.783299999999997,
+   "t1": 24.285299999999996,
+   "scene": "filtering"
+  },
+  {
+   "text": "free tier, local models, and MCP support.",
+   "t0": 24.285299999999996,
+   "t1": 27.3573,
+   "scene": "filtering"
+  },
+  {
+   "text": "Each tool card shows the logo, category,",
+   "t0": 28.783299999999997,
+   "t1": 31.538299999999996,
+   "scene": "toolcard"
+  },
+  {
+   "text": "pricing, and upvotes.",
+   "t0": 31.538299999999996,
+   "t1": 33.210300000000004,
+   "scene": "toolcard"
+  },
+  {
+   "text": "Real community upvotes stored persistently.",
+   "t0": 33.210300000000004,
+   "t1": 36.3333,
+   "scene": "toolcard"
+  },
+  {
+   "text": "KoshAI. Build smarter.",
+   "t0": 36.48330000000001,
+   "t1": 38.33930000000001,
+   "scene": "end"
+  },
+  {
+   "text": "Automate faster. Think bigger.",
+   "t0": 38.33930000000001,
+   "t1": 40.7603,
+   "scene": "end"
+  }
+ ],
+ "clicks": [
+  18.133333333333333,
+  24.199966666666665,
+  25.099966666666667,
+  25.96663333333333,
+  26.833299999999998,
+  27.699966666666665
+ ],
+ "record": [
+  {
+   "id": "hook",
+   "planned": 6.8333,
+   "actual": 6.83,
+   "action_time": 0.8,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 19.3
+  },
+  {
+   "id": "hero",
+   "planned": 8.6667,
+   "actual": 8.67,
+   "action_time": 2.9,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 11.8
+  },
+  {
+   "id": "directory",
+   "planned": 6.1333,
+   "actual": 6.13,
+   "action_time": 3.37,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 13.5
+  },
+  {
+   "id": "filtering",
+   "planned": 7,
+   "actual": 7,
+   "action_time": 6.3,
+   "overrun": 0,
+   "warnings": [
+    "\"at\": word \"open source\" is not in this scene's voice line",
+    "\"at\": word \"free tier\" is not in this scene's voice line",
+    "\"at\": word \"local models\" is not in this scene's voice line",
+    "\"at\": \"MCP\" wanted at 4.55s, actions only got there at 5.43s"
+   ],
+   "error": null,
+   "wall_s": 24.1
+  },
+  {
+   "id": "toolcard",
+   "planned": 7.7,
+   "actual": 7.7,
+   "action_time": 1.4,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 12.2
+  },
+  {
+   "id": "end",
+   "planned": 5.1667,
+   "actual": 5.17,
+   "action_time": 0.07,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 13.3
+  }
+ ]
+}

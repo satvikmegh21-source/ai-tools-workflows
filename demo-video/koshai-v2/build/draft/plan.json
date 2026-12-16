@@ -1,0 +1,785 @@
+{
+ "url": "https://koshai-orcin.vercel.app/",
+ "viewport": [
+  1280,
+  720
+ ],
+ "scale": 1,
+ "fps": 30,
+ "draft": true,
+ "dry": false,
+ "outdir": "/home/satvik/Documents/projects resume/Project1 Ai library/demo-video/koshai-v2/build/draft/scenes",
+ "hide": [
+  "#cookie-banner",
+  ".intercom-launcher"
+ ],
+ "css": "",
+ "locale": "en-US",
+ "timezone": null,
+ "color_scheme": "light",
+ "brand": "auto",
+ "scenes": [
+  {
+   "id": "hook",
+   "dur": 6.4,
+   "pre": 0.4,
+   "words": [
+    [
+     "KoshAI",
+     0.0,
+     0.408
+    ],
+    [
+     "curates",
+     0.443,
+     0.909
+    ],
+    [
+     "ninety-eight",
+     0.949,
+     1.706
+    ],
+    [
+     "AI",
+     1.772,
+     1.947
+    ],
+    [
+     "tools",
+     1.962,
+     2.311
+    ],
+    [
+     "and",
+     2.342,
+     2.575
+    ],
+    [
+     "agents",
+     2.595,
+     3.003
+    ],
+    [
+     "with",
+     3.038,
+     3.329
+    ],
+    [
+     "hands-on",
+     3.354,
+     3.878
+    ],
+    [
+     "playbooks",
+     3.924,
+     4.506
+    ],
+    [
+     "and",
+     4.557,
+     4.79
+    ],
+    [
+     "real",
+     4.81,
+     5.101
+    ],
+    [
+     "upvotes.",
+     5.127,
+     5.651
+    ]
+   ],
+   "actions": [
+    {
+     "goto": "/"
+    },
+    {
+     "wait_for": "h1"
+    },
+    {
+     "pause": 0.6
+    }
+   ],
+   "card": null
+  },
+  {
+   "id": "directory",
+   "dur": 5.5667,
+   "pre": 0.2,
+   "words": [
+    [
+     "Open",
+     0.0,
+     0.291
+    ],
+    [
+     "the",
+     0.316,
+     0.549
+    ],
+    [
+     "directory",
+     0.57,
+     1.152
+    ],
+    [
+     "to",
+     1.203,
+     1.377
+    ],
+    [
+     "browse",
+     1.392,
+     1.8
+    ],
+    [
+     "by",
+     1.835,
+     2.01
+    ],
+    [
+     "type,",
+     2.025,
+     2.375
+    ],
+    [
+     "category,",
+     2.485,
+     3.067
+    ],
+    [
+     "pricing,",
+     3.198,
+     3.722
+    ],
+    [
+     "and",
+     3.848,
+     4.081
+    ],
+    [
+     "stack",
+     4.101,
+     4.45
+    ],
+    [
+     "filters.",
+     4.481,
+     5.005
+    ]
+   ],
+   "actions": [
+    {
+     "click": {
+      "text": "Browse Directory"
+     }
+    },
+    {
+     "wait_for": 4000
+    },
+    {
+     "pause": 0.4
+    }
+   ],
+   "card": null
+  },
+  {
+   "id": "type-filter",
+   "dur": 5.3,
+   "pre": 0.2,
+   "words": [
+    [
+     "Switch",
+     0.0,
+     0.408
+    ],
+    [
+     "between",
+     0.443,
+     0.909
+    ],
+    [
+     "all",
+     0.949,
+     1.182
+    ],
+    [
+     "tools,",
+     1.203,
+     1.61
+    ],
+    [
+     "just",
+     1.726,
+     2.017
+    ],
+    [
+     "tools,",
+     2.042,
+     2.45
+    ],
+    [
+     "or",
+     2.565,
+     2.74
+    ],
+    [
+     "seventy-five",
+     2.755,
+     3.512
+    ],
+    [
+     "autonomous",
+     3.578,
+     4.218
+    ],
+    [
+     "agents.",
+     4.274,
+     4.74
+    ]
+   ],
+   "actions": [
+    {
+     "click": {
+      "role": "button",
+      "name": "AI Agents 75"
+     }
+    },
+    {
+     "wait_for": 2000
+    },
+    {
+     "click": {
+      "role": "button",
+      "name": "AI Tools 23"
+     }
+    },
+    {
+     "wait_for": 2000
+    },
+    {
+     "click": {
+      "role": "button",
+      "name": "All Index 98"
+     }
+    },
+    {
+     "wait_for": 2000
+    }
+   ],
+   "card": null
+  },
+  {
+   "id": "category-filter",
+   "dur": 4.5,
+   "pre": 0.2,
+   "words": [
+    [
+     "Filter",
+     0.0,
+     0.408
+    ],
+    [
+     "by",
+     0.443,
+     0.618
+    ],
+    [
+     "category",
+     0.633,
+     1.157
+    ],
+    [
+     "\u2014",
+     1.203,
+     1.319
+    ],
+    [
+     "Coding",
+     1.329,
+     1.737
+    ],
+    [
+     "&",
+     1.772,
+     1.889
+    ],
+    [
+     "Dev",
+     1.899,
+     2.132
+    ],
+    [
+     "leads",
+     2.152,
+     2.501
+    ],
+    [
+     "with",
+     2.532,
+     2.823
+    ],
+    [
+     "seventy",
+     2.848,
+     3.314
+    ],
+    [
+     "entries.",
+     3.354,
+     3.878
+    ]
+   ],
+   "actions": [
+    {
+     "click": {
+      "css": "button[aria-label=\"Expand inline category search\"]"
+     }
+    },
+    {
+     "wait_for": 2000
+    },
+    {
+     "pause": 1.0
+    }
+   ],
+   "card": null
+  },
+  {
+   "id": "pricing-filter",
+   "dur": 4.4333,
+   "pre": 0.2,
+   "words": [
+    [
+     "Narrow",
+     0.0,
+     0.408
+    ],
+    [
+     "by",
+     0.443,
+     0.618
+    ],
+    [
+     "pricing",
+     0.633,
+     1.099
+    ],
+    [
+     "\u2014",
+     1.139,
+     1.256
+    ],
+    [
+     "free,",
+     1.266,
+     1.615
+    ],
+    [
+     "freemium,",
+     1.726,
+     2.308
+    ],
+    [
+     "paid,",
+     2.438,
+     2.788
+    ],
+    [
+     "or",
+     2.898,
+     3.073
+    ],
+    [
+     "open",
+     3.088,
+     3.379
+    ],
+    [
+     "source.",
+     3.405,
+     3.87
+    ]
+   ],
+   "actions": [
+    {
+     "scroll": "button:has-text(\"All Models\")"
+    },
+    {
+     "wait_for": 1000
+    },
+    {
+     "click": {
+      "text": "All Models"
+     }
+    },
+    {
+     "wait_for": 2000
+    },
+    {
+     "click": {
+      "text": "Free"
+     }
+    },
+    {
+     "wait_for": 2000
+    },
+    {
+     "pause": 0.4
+    }
+   ],
+   "card": null
+  },
+  {
+   "id": "stack-filters",
+   "dur": 6.0,
+   "pre": 0.2,
+   "words": [
+    [
+     "Stack",
+     0.0,
+     0.349
+    ],
+    [
+     "filters",
+     0.38,
+     0.846
+    ],
+    [
+     "surface",
+     0.886,
+     1.352
+    ],
+    [
+     "open",
+     1.392,
+     1.684
+    ],
+    [
+     "source,",
+     1.709,
+     2.175
+    ],
+    [
+     "local",
+     2.295,
+     2.645
+    ],
+    [
+     "models,",
+     2.675,
+     3.141
+    ],
+    [
+     "MCP",
+     3.261,
+     3.494
+    ],
+    [
+     "support,",
+     3.514,
+     4.038
+    ],
+    [
+     "and",
+     4.164,
+     4.397
+    ],
+    [
+     "interface",
+     4.417,
+     4.999
+    ],
+    [
+     "types.",
+     5.05,
+     5.458
+    ]
+   ],
+   "actions": [
+    {
+     "click": {
+      "text": "Open Source"
+     }
+    },
+    {
+     "wait_for": 2000
+    },
+    {
+     "click": {
+      "text": "Local / Ollama"
+     }
+    },
+    {
+     "wait_for": 2000
+    },
+    {
+     "click": {
+      "text": "MCP Support"
+     }
+    },
+    {
+     "wait_for": 2000
+    },
+    {
+     "click": {
+      "text": "CLI"
+     }
+    },
+    {
+     "wait_for": 2000
+    }
+   ],
+   "card": null
+  },
+  {
+   "id": "tool-card",
+   "dur": 6.3,
+   "pre": 0.2,
+   "words": [
+    [
+     "Each",
+     0.0,
+     0.291
+    ],
+    [
+     "card",
+     0.316,
+     0.608
+    ],
+    [
+     "shows",
+     0.633,
+     0.982
+    ],
+    [
+     "real",
+     1.013,
+     1.304
+    ],
+    [
+     "community",
+     1.329,
+     1.911
+    ],
+    [
+     "upvotes,",
+     1.962,
+     2.486
+    ],
+    [
+     "pricing",
+     2.612,
+     3.077
+    ],
+    [
+     "badge,",
+     3.118,
+     3.526
+    ],
+    [
+     "and",
+     3.641,
+     3.874
+    ],
+    [
+     "stack",
+     3.894,
+     4.244
+    ],
+    [
+     "tags",
+     4.274,
+     4.565
+    ],
+    [
+     "\u2014",
+     4.59,
+     4.707
+    ],
+    [
+     "no",
+     4.717,
+     4.892
+    ],
+    [
+     "fake",
+     4.907,
+     5.198
+    ],
+    [
+     "numbers.",
+     5.223,
+     5.747
+    ]
+   ],
+   "actions": [
+    {
+     "click": {
+      "text": "Browse Directory"
+     }
+    },
+    {
+     "wait_for": 3000
+    },
+    {
+     "pause": 0.3
+    },
+    {
+     "focus": {
+      "css": "a[href=\"/guide/omnigent\"]"
+     },
+     "zoom": 1.5
+    },
+    {
+     "pause": 1.0
+    }
+   ],
+   "card": null
+  },
+  {
+   "id": "guide",
+   "dur": 5.7,
+   "pre": 0.2,
+   "words": [
+    [
+     "Click",
+     0.0,
+     0.349
+    ],
+    [
+     "through",
+     0.38,
+     0.846
+    ],
+    [
+     "to",
+     0.886,
+     1.061
+    ],
+    [
+     "a",
+     1.076,
+     1.192
+    ],
+    [
+     "step-by-step",
+     1.203,
+     1.959
+    ],
+    [
+     "playbook",
+     2.025,
+     2.549
+    ],
+    [
+     "with",
+     2.595,
+     2.886
+    ],
+    [
+     "copy-ready",
+     2.911,
+     3.552
+    ],
+    [
+     "prompts",
+     3.608,
+     4.073
+    ],
+    [
+     "and",
+     4.114,
+     4.347
+    ],
+    [
+     "model",
+     4.367,
+     4.716
+    ],
+    [
+     "roles.",
+     4.747,
+     5.154
+    ]
+   ],
+   "actions": [
+    {
+     "unfocus": true
+    },
+    {
+     "click": {
+      "text": "How to Use"
+     }
+    },
+    {
+     "wait_for": "text=Source-Grounded Q&A"
+    },
+    {
+     "pause": 0.6
+    }
+   ],
+   "card": null
+  },
+  {
+   "id": "end",
+   "dur": 4.5,
+   "pre": 0.2,
+   "words": [
+    [
+     "KoshAI",
+     0.0,
+     0.408
+    ],
+    [
+     "\u2014",
+     0.443,
+     0.559
+    ],
+    [
+     "curated",
+     0.57,
+     1.035
+    ],
+    [
+     "AI",
+     1.076,
+     1.251
+    ],
+    [
+     "tools",
+     1.266,
+     1.615
+    ],
+    [
+     "tested",
+     1.646,
+     2.053
+    ],
+    [
+     "for",
+     2.089,
+     2.322
+    ],
+    [
+     "real",
+     2.342,
+     2.633
+    ],
+    [
+     "workflows.",
+     2.658,
+     3.299
+    ]
+   ],
+   "actions": [],
+   "card": {
+    "title": "KoshAI",
+    "subtitle": "Curated AI tools tested for real workflows.",
+    "url": "https://koshai-orcin.vercel.app/"
+   }
+  }
+ ]
+}

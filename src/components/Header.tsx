@@ -27,13 +27,18 @@ import { useTheme } from '@/context/ThemeProvider';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { cn } from '@/lib/utils';
 
+const loadCommandSearchDialog = () =>
+  import('@/components/watermelon/CommandSearchDialog');
+const loadAgentMatcherModal = () => import('@/components/AgentMatcherModal');
+const loadDashboardPage = () => import('@/pages/DashboardPage');
+
 const LazyCommandSearchDialog = lazy(() =>
-  import('@/components/watermelon/CommandSearchDialog').then((m) => ({
+  loadCommandSearchDialog().then((m) => ({
     default: m.CommandSearchDialog,
   })),
 );
 const LazyAgentMatcherModal = lazy(() =>
-  import('@/components/AgentMatcherModal').then((m) => ({
+  loadAgentMatcherModal().then((m) => ({
     default: m.AgentMatcherModal,
   })),
 );
@@ -191,6 +196,12 @@ export function Header({
               <button
                 type="button"
                 onClick={() => setMatcherOpen(true)}
+                onMouseEnter={() => {
+                  void loadAgentMatcherModal();
+                }}
+                onFocus={() => {
+                  void loadAgentMatcherModal();
+                }}
                 className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-1.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] xl:px-2 2xl:gap-1.5 2xl:px-2.5 2xl:text-sm"
               >
                 <Compass className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
@@ -237,6 +248,12 @@ export function Header({
 
               <Link
                 to="/dashboard"
+                onMouseEnter={() => {
+                  void loadDashboardPage();
+                }}
+                onFocus={() => {
+                  void loadDashboardPage();
+                }}
                 className="shrink-0 rounded-xl px-1.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] xl:px-2 2xl:px-2.5 2xl:text-sm"
               >
                 Dashboard
@@ -251,6 +268,9 @@ export function Header({
                 <button
                   type="button"
                   onClick={() => setCommandOpen(true)}
+                  onMouseEnter={() => {
+                    void loadCommandSearchDialog();
+                  }}
                   title="Search tools (⌘K)"
                   aria-label="Open quick jump search"
                   className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] xl:hidden"
@@ -266,6 +286,9 @@ export function Header({
                     type="search"
                     value={searchQuery}
                     onChange={(e) => onSearchChange(e.target.value)}
+                    onFocus={() => {
+                      void loadCommandSearchDialog();
+                    }}
                     placeholder="Search tools..."
                     aria-label="Search AI tools"
                     className="h-9 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] pr-11 pl-7 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:border-[var(--ink-primary)] focus:bg-[var(--surface-card)] focus:outline-none 2xl:pr-14 2xl:pl-8"
@@ -273,6 +296,9 @@ export function Header({
                   <button
                     type="button"
                     onClick={() => setCommandOpen(true)}
+                    onMouseEnter={() => {
+                      void loadCommandSearchDialog();
+                    }}
                     title="Quick Jump Palette (⌘K)"
                     aria-label="Open quick jump search"
                     className="absolute right-1.5 top-1/2 inline-flex -translate-y-1/2 cursor-pointer items-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"

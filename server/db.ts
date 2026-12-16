@@ -650,6 +650,12 @@ const POSTGRES_SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_tools_category ON tools(category);
   CREATE INDEX IF NOT EXISTS idx_tools_pricing ON tools(pricing_model);
   CREATE INDEX IF NOT EXISTS idx_tools_upvotes ON tools(upvotes_count DESC);
+  CREATE INDEX IF NOT EXISTS idx_tools_approved_featured_upvotes
+    ON tools(is_featured DESC, upvotes_count DESC)
+    WHERE status = 'approved';
+  CREATE INDEX IF NOT EXISTS idx_tools_approved_created
+    ON tools(created_at DESC)
+    WHERE status = 'approved';
 
   CREATE TABLE IF NOT EXISTS usage_guides (
     id TEXT PRIMARY KEY,
@@ -758,18 +764,30 @@ async function ensurePostgresSchema(
 async function backfillPostgresDeveloperMetadata(
   client: PoolClient,
 ): Promise<void> {
-  for (const seed of SEED_TOOLS) {
-    const hasTemplateVars = seed.usage_guide.starter_prompts.some((p) =>
-      p.prompt_text.includes('{{'),
-    );
-    if (!hasTemplateVars) continue;
-    await client.query(
-      `UPDATE usage_guides
-       SET starter_prompts = $1::jsonb
-       WHERE guide_slug = $2
+  const promptSeeds = SEED_TOOLS.filter((seed) =>
+    seed.usage_guide.starter_prompts.some((p) => p.prompt_text.includes('{{')),
+  );
+  if (promptSeeds.length > 0) {
+    const templateSlugs = promptSeeds.map((s) => s.slug);
+    const pendingRes = await client.query<{ guide_slug: string }>(
+      `SELECT guide_slug
+       FROM usage_guides
+       WHERE guide_slug = ANY($1::text[])
          AND starter_prompts::text NOT LIKE '%{{%'`,
-      [JSON.stringify(seed.usage_guide.starter_prompts), seed.slug],
+      [templateSlugs],
     );
+    if (pendingRes.rows.length > 0) {
+      const pendingSet = new Set(pendingRes.rows.map((r) => r.guide_slug));
+      for (const seed of promptSeeds) {
+        if (!pendingSet.has(seed.slug)) continue;
+        await client.query(
+          `UPDATE usage_guides
+           SET starter_prompts = $1::jsonb
+           WHERE guide_slug = $2`,
+          [JSON.stringify(seed.usage_guide.starter_prompts), seed.slug],
+        );
+      }
+    }
   }
 
   const rowsRes = await client.query<RawToolRow>(
@@ -1132,48 +1150,38 @@ async function createPostgresToolDatabase(
       const limitIdx = bindings.length + 1;
       const offsetIdx = bindings.length + 2;
 
-      const countCondition =
-        entryType === 'tool' || entryType === 'agent'
-          ? `status = 'approved' AND COALESCE(entry_type, 'tool') = '${entryType}'`
-          : "status = 'approved'";
-
       const groupByCol =
         entryType === 'agent'
           ? "COALESCE(NULLIF(agent_category, ''), category)"
           : 'category';
 
-      const [totalRes, rowsRes, countRes, totalAllRes, entryCountsRes] =
-        await Promise.all([
-          pool.query<{ total: string }>(
-            `SELECT COUNT(*)::text AS total FROM tools t ${whereSql}`,
-            bindings,
-          ),
-          pool.query<RawToolRow>(
-            `SELECT t.*, g.agents AS agents_json
-             FROM tools t
-             LEFT JOIN usage_guides g ON g.tool_id = t.id
-             ${whereSql}
-             ${orderBySql}
-             LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
-            [...bindings, safeLimit, offset],
-          ),
-          pool.query<{ category: string; count: string }>(
-            `SELECT ${groupByCol} AS category, COUNT(*)::text AS count FROM tools WHERE ${countCondition} GROUP BY ${groupByCol}`,
-          ),
-          pool.query<{ count: string }>(
-            `SELECT COUNT(*)::text AS count FROM tools WHERE ${countCondition}`,
-          ),
-          pool.query<{ entry_type: string; count: string }>(
-            "SELECT COALESCE(entry_type, 'tool') AS entry_type, COUNT(*)::text AS count FROM tools WHERE status = 'approved' GROUP BY COALESCE(entry_type, 'tool')",
-          ),
-        ]);
+      const [rowsRes, countRes, entryCountsRes] = await Promise.all([
+        pool.query<RawToolRow>(
+          `SELECT t.*, g.agents AS agents_json
+           FROM tools t
+           LEFT JOIN usage_guides g ON g.tool_id = t.id
+           ${whereSql}
+           ${orderBySql}
+           LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+          [...bindings, safeLimit, offset],
+        ),
+        pool.query<{ category: string; count: string }>(
+          `SELECT ${groupByCol} AS category, COUNT(*)::text AS count FROM tools t ${whereSql} GROUP BY ${groupByCol}`,
+          bindings,
+        ),
+        pool.query<{ entry_type: string; count: string }>(
+          "SELECT COALESCE(entry_type, 'tool') AS entry_type, COUNT(*)::text AS count FROM tools WHERE status = 'approved' GROUP BY COALESCE(entry_type, 'tool')",
+        ),
+      ]);
 
-      const categoryCounts: Record<string, number> = {
-        All: Number(totalAllRes.rows[0]?.count ?? '0'),
-      };
+      let total = 0;
+      const categoryCounts: Record<string, number> = { All: 0 };
       for (const item of countRes.rows) {
-        categoryCounts[item.category] = Number(item.count);
+        const cnt = Number(item.count);
+        total += cnt;
+        categoryCounts[item.category] = cnt;
       }
+      categoryCounts.All = total;
 
       const entryCounts = { all: 0, tool: 0, agent: 0 };
       for (const row of entryCountsRes.rows) {
@@ -1183,7 +1191,6 @@ async function createPostgresToolDatabase(
         else entryCounts.tool += cnt;
       }
 
-      const total = Number(totalRes.rows[0]?.total ?? '0');
       const totalPages = Math.max(1, Math.ceil(total / safeLimit));
       const tools = rowsRes.rows.map(mapToolRow);
 
@@ -2187,20 +2194,11 @@ async function createSqliteToolDatabase(
 
       const orderBySql = resolveOrderBySql(sort, entryType);
 
-      const totalRow = db
-        .prepare(`SELECT COUNT(*) as total FROM tools t ${whereSql}`)
-        .get(...bindings) as { total: number };
-
       const rows = db
         .prepare(
           `SELECT t.*, g.agents as agents_json FROM tools t LEFT JOIN usage_guides g ON g.tool_id = t.id ${whereSql} ${orderBySql} LIMIT ? OFFSET ?`,
         )
         .all(...bindings, safeLimit, offset) as unknown as RawToolRow[];
-
-      const countCondition =
-        entryType === 'tool' || entryType === 'agent'
-          ? `status = 'approved' AND entry_type = '${entryType}'`
-          : "status = 'approved'";
 
       const groupByCol =
         entryType === 'agent'
@@ -2209,17 +2207,13 @@ async function createSqliteToolDatabase(
 
       const countRows = db
         .prepare(
-          `SELECT ${groupByCol} as category, COUNT(*) as count FROM tools WHERE ${countCondition} GROUP BY ${groupByCol}`,
+          `SELECT ${groupByCol} as category, COUNT(*) as count FROM tools t ${whereSql} GROUP BY ${groupByCol}`,
         )
-        .all() as unknown as Array<{ category: string; count: number }>;
-
-      const totalAllRow = db
-        .prepare(`SELECT COUNT(*) as count FROM tools WHERE ${countCondition}`)
-        .get() as { count: number };
+        .all(...bindings) as unknown as Array<{ category: string; count: number }>;
 
       const entryTypeRows = db
         .prepare(
-          "SELECT entry_type, COUNT(*) as count FROM tools WHERE status = 'approved' GROUP BY entry_type",
+          "SELECT COALESCE(entry_type, 'tool') as entry_type, COUNT(*) as count FROM tools WHERE status = 'approved' GROUP BY COALESCE(entry_type, 'tool')",
         )
         .all() as unknown as Array<{ entry_type: string; count: number }>;
 
@@ -2231,14 +2225,15 @@ async function createSqliteToolDatabase(
         else entryCounts.tool += cnt;
       }
 
-      const categoryCounts: Record<string, number> = {
-        All: totalAllRow.count,
-      };
+      let total = 0;
+      const categoryCounts: Record<string, number> = { All: 0 };
       for (const item of countRows) {
-        categoryCounts[item.category] = item.count;
+        const cnt = Number(item.count);
+        total += cnt;
+        categoryCounts[item.category] = cnt;
       }
+      categoryCounts.All = total;
 
-      const total = totalRow.total;
       const totalPages = Math.max(1, Math.ceil(total / safeLimit));
       const tools = rows.map(mapToolRow);
 
@@ -2796,11 +2791,147 @@ async function createSqliteToolDatabase(
   return api;
 }
 
+const DB_CACHE_TTL_MS = 30_000;
+const DB_CACHE_MAX_ENTRIES = 256;
+const mutationListeners = new Set<() => void>();
+
+export function onDatabaseMutation(listener: () => void): () => void {
+  mutationListeners.add(listener);
+  return () => {
+    mutationListeners.delete(listener);
+  };
+}
+
+function wrapToolDatabaseWithCache(base: ToolDatabase): ToolDatabase {
+  const readCache = new Map<string, { expiresAt: number; value: unknown }>();
+  const inFlight = new Map<string, Promise<unknown>>();
+
+  const invalidateAll = () => {
+    readCache.clear();
+    inFlight.clear();
+    for (const listener of mutationListeners) {
+      try {
+        listener();
+      } catch {
+        // Ignore listener errors during invalidation
+      }
+    }
+  };
+
+  const cached = <T>(key: string, loader: () => Promise<T>): Promise<T> => {
+    const now = Date.now();
+    const hit = readCache.get(key);
+    if (hit && hit.expiresAt > now) {
+      return Promise.resolve(hit.value as T);
+    }
+
+    const pending = inFlight.get(key);
+    if (pending) {
+      return pending as Promise<T>;
+    }
+
+    const run = loader()
+      .then((value) => {
+        if (readCache.size >= DB_CACHE_MAX_ENTRIES) {
+          const firstKey = readCache.keys().next().value;
+          if (firstKey !== undefined) readCache.delete(firstKey);
+        }
+        readCache.set(key, { expiresAt: Date.now() + DB_CACHE_TTL_MS, value });
+        return value;
+      })
+      .finally(() => {
+        inFlight.delete(key);
+      });
+
+    inFlight.set(key, run);
+    return run;
+  };
+
+  return {
+    getConnectionInfo: () => base.getConnectionInfo(),
+    ping: () => base.ping(),
+    listTools: (params) => {
+      const normalizedKey = JSON.stringify({
+        search: params.search ?? '',
+        category: params.category ?? '',
+        pricing: params.pricing ?? '',
+        entryType: params.entryType ?? 'all',
+        sort: params.sort ?? 'popular',
+        page: params.page ?? 1,
+        limit: params.limit ?? 12,
+        openSource: Boolean(params.openSource),
+        freeOrByok: Boolean(params.freeOrByok),
+        local: Boolean(params.local),
+        mcp: Boolean(params.mcp),
+        interfaces: params.interfaces ?? [],
+      });
+      return cached(`listTools:${normalizedKey}`, () => base.listTools(params));
+    },
+    listAdminTools: () => base.listAdminTools(),
+    getToolBySlug: (slug) =>
+      cached(`tool:${slug}`, () => base.getToolBySlug(slug)),
+    getToolBySlugAnyStatus: (slug) => base.getToolBySlugAnyStatus(slug),
+    getToolsBySlugs: (slugs) =>
+      cached(`compare:${slugs.join(',')}`, () => base.getToolsBySlugs(slugs)),
+    getRelatedTools: (category, excludeSlug, limit = 4) =>
+      cached(`related:${category}:${excludeSlug}:${limit}`, () =>
+        base.getRelatedTools(category, excludeSlug, limit),
+      ),
+    getAlternativesForTool: (slug, limit = 24) =>
+      cached(`alternatives:${slug}:${limit}`, () =>
+        base.getAlternativesForTool(slug, limit),
+      ),
+    listSitemapEntries: () =>
+      cached('sitemap', () => base.listSitemapEntries()),
+    upvoteTool: async (slug) => {
+      const result = await base.upvoteTool(slug);
+      invalidateAll();
+      return result;
+    },
+    createTool: async (payload, initialStatus) => {
+      const result = await base.createTool(payload, initialStatus);
+      invalidateAll();
+      return result;
+    },
+    upsertSyncedAgents: async (agents) => {
+      const result = await base.upsertSyncedAgents(agents);
+      invalidateAll();
+      return result;
+    },
+    updateTool: async (slug, payload) => {
+      const result = await base.updateTool(slug, payload);
+      invalidateAll();
+      return result;
+    },
+    updateToolStatus: async (slug, status) => {
+      const result = await base.updateToolStatus(slug, status);
+      invalidateAll();
+      return result;
+    },
+    deleteToolBySlug: async (slug) => {
+      const result = await base.deleteToolBySlug(slug);
+      invalidateAll();
+      return result;
+    },
+    addSubscriber: async (email) => {
+      const result = await base.addSubscriber(email);
+      invalidateAll();
+      return result;
+    },
+    getSubscriberCount: () =>
+      cached('subscribers:count', () => base.getSubscriberCount()),
+    close: async () => {
+      invalidateAll();
+      await base.close();
+    },
+  };
+}
+
 export async function createToolDatabase(
   connectionOrPath?: string,
 ): Promise<ToolDatabase> {
   if (connectionOrPath === ':memory:') {
-    return createSqliteToolDatabase(':memory:');
+    return wrapToolDatabaseWithCache(await createSqliteToolDatabase(':memory:'));
   }
 
   if (
@@ -2808,11 +2939,15 @@ export async function createToolDatabase(
     (connectionOrPath.startsWith('postgres://') ||
       connectionOrPath.startsWith('postgresql://'))
   ) {
-    return createPostgresToolDatabase(connectionOrPath);
+    return wrapToolDatabaseWithCache(
+      await createPostgresToolDatabase(connectionOrPath),
+    );
   }
 
   if (connectionOrPath) {
-    return createSqliteToolDatabase(connectionOrPath);
+    return wrapToolDatabaseWithCache(
+      await createSqliteToolDatabase(connectionOrPath),
+    );
   }
 
   const rawDatabaseUrl =
@@ -2835,5 +2970,7 @@ export async function createToolDatabase(
     ? validatePostgresConnectionUrl(rawUnpooledUrl)
     : undefined;
 
-  return createPostgresToolDatabase(databaseUrl, unpooledUrl);
+  return wrapToolDatabaseWithCache(
+    await createPostgresToolDatabase(databaseUrl, unpooledUrl),
+  );
 }

@@ -1,0 +1,6 @@
+file '/home/satvik/Documents/projects resume/Project1 Ai library/demo-video/koshai/build/demo/comp/00_hook.mp4'
+file '/home/satvik/Documents/projects resume/Project1 Ai library/demo-video/koshai/build/demo/comp/01_hero.mp4'
+file '/home/satvik/Documents/projects resume/Project1 Ai library/demo-video/koshai/build/demo/comp/02_directory.mp4'
+file '/home/satvik/Documents/projects resume/Project1 Ai library/demo-video/koshai/build/demo/comp/03_filtering.mp4'
+file '/home/satvik/Documents/projects resume/Project1 Ai library/demo-video/koshai/build/demo/comp/04_toolcard.mp4'
+file '/home/satvik/Documents/projects resume/Project1 Ai library/demo-video/koshai/build/demo/comp/05_end.mp4'

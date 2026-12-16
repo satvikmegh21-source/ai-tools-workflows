@@ -1,0 +1,70 @@
+{
+ "scenes": [
+  {
+   "id": "hook",
+   "planned": 6.8333,
+   "actual": 6.83,
+   "action_time": 0.8,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 19.3
+  },
+  {
+   "id": "hero",
+   "planned": 8.6667,
+   "actual": 8.67,
+   "action_time": 2.9,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 11.8
+  },
+  {
+   "id": "directory",
+   "planned": 6.1333,
+   "actual": 6.13,
+   "action_time": 3.37,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 13.5
+  },
+  {
+   "id": "filtering",
+   "planned": 7,
+   "actual": 7,
+   "action_time": 6.3,
+   "overrun": 0,
+   "warnings": [
+    "\"at\": word \"open source\" is not in this scene's voice line",
+    "\"at\": word \"free tier\" is not in this scene's voice line",
+    "\"at\": word \"local models\" is not in this scene's voice line",
+    "\"at\": \"MCP\" wanted at 4.55s, actions only got there at 5.43s"
+   ],
+   "error": null,
+   "wall_s": 24.1
+  },
+  {
+   "id": "toolcard",
+   "planned": 7.7,
+   "actual": 7.7,
+   "action_time": 1.4,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 12.2
+  },
+  {
+   "id": "end",
+   "planned": 5.1667,
+   "actual": 5.17,
+   "action_time": 0.07,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 13.3
+  }
+ ],
+ "ok": true
+}

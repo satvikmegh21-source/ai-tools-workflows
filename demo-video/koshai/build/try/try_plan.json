@@ -1,0 +1,604 @@
+{
+ "url": "https://koshai-orcin.vercel.app/",
+ "viewport": [
+  1280,
+  720
+ ],
+ "scale": 1,
+ "fps": 30,
+ "draft": true,
+ "dry": true,
+ "outdir": "/home/satvik/Documents/projects resume/Project1 Ai library/demo-video/koshai/build/try/scenes",
+ "hide": [
+  ".intercom-launcher",
+  "#cookie-banner",
+  "[data-testid='cookie-banner']"
+ ],
+ "css": "",
+ "locale": "en-US",
+ "timezone": null,
+ "color_scheme": "light",
+ "brand": "auto",
+ "scenes": [
+  {
+   "id": "hook",
+   "dur": 6.8333,
+   "pre": 0.4,
+   "words": [
+    [
+     "Building",
+     0.0,
+     0.524
+    ],
+    [
+     "AI",
+     0.57,
+     0.744
+    ],
+    [
+     "workflows?",
+     0.759,
+     1.4
+    ],
+    [
+     "KoshAI",
+     1.656,
+     2.063
+    ],
+    [
+     "curates",
+     2.099,
+     2.565
+    ],
+    [
+     "the",
+     2.605,
+     2.838
+    ],
+    [
+     "tools,",
+     2.858,
+     3.266
+    ],
+    [
+     "agents,",
+     3.381,
+     3.847
+    ],
+    [
+     "and",
+     3.968,
+     4.201
+    ],
+    [
+     "playbooks",
+     4.221,
+     4.803
+    ],
+    [
+     "that",
+     4.854,
+     5.145
+    ],
+    [
+     "actually",
+     5.17,
+     5.694
+    ],
+    [
+     "work.",
+     5.74,
+     6.089
+    ]
+   ],
+   "actions": [
+    {
+     "goto": "/"
+    },
+    {
+     "wait_for": "header"
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "focus": "h1",
+     "zoom": 1.6
+    },
+    {
+     "unfocus": true
+    }
+   ],
+   "card": null
+  },
+  {
+   "id": "hero",
+   "dur": 8.6667,
+   "pre": 0.2,
+   "words": [
+    [
+     "The",
+     0.0,
+     0.233
+    ],
+    [
+     "hero",
+     0.253,
+     0.544
+    ],
+    [
+     "shows",
+     0.57,
+     0.919
+    ],
+    [
+     "hands-on",
+     0.949,
+     1.473
+    ],
+    [
+     "tested",
+     1.519,
+     1.927
+    ],
+    [
+     "AI",
+     1.962,
+     2.137
+    ],
+    [
+     "platforms",
+     2.152,
+     2.734
+    ],
+    [
+     "with",
+     2.785,
+     3.076
+    ],
+    [
+     "direct",
+     3.101,
+     3.509
+    ],
+    [
+     "links,",
+     3.544,
+     3.952
+    ],
+    [
+     "setup",
+     4.067,
+     4.417
+    ],
+    [
+     "playbooks,",
+     4.447,
+     5.088
+    ],
+    [
+     "and",
+     5.223,
+     5.456
+    ],
+    [
+     "copy-ready",
+     5.476,
+     6.117
+    ],
+    [
+     "prompts",
+     6.173,
+     6.638
+    ],
+    [
+     "verified",
+     6.679,
+     7.203
+    ],
+    [
+     "on",
+     7.249,
+     7.423
+    ],
+    [
+     "real",
+     7.438,
+     7.73
+    ],
+    [
+     "work.",
+     7.755,
+     8.104
+    ]
+   ],
+   "actions": [
+    {
+     "pause": 0.8
+    },
+    {
+     "focus": "section[aria-labelledby]",
+     "zoom": 1.4
+    },
+    {
+     "unfocus": true
+    },
+    {
+     "scroll_by": 300
+    }
+   ],
+   "card": null
+  },
+  {
+   "id": "directory",
+   "dur": 6.1333,
+   "pre": 0.2,
+   "words": [
+    [
+     "Switch",
+     0.0,
+     0.408
+    ],
+    [
+     "to",
+     0.443,
+     0.618
+    ],
+    [
+     "the",
+     0.633,
+     0.866
+    ],
+    [
+     "directory",
+     0.886,
+     1.468
+    ],
+    [
+     "to",
+     1.519,
+     1.694
+    ],
+    [
+     "browse",
+     1.709,
+     2.116
+    ],
+    [
+     "AI",
+     2.152,
+     2.327
+    ],
+    [
+     "tools",
+     2.342,
+     2.691
+    ],
+    [
+     "and",
+     2.722,
+     2.954
+    ],
+    [
+     "autonomous",
+     2.975,
+     3.615
+    ],
+    [
+     "agents",
+     3.671,
+     4.078
+    ],
+    [
+     "with",
+     4.114,
+     4.405
+    ],
+    [
+     "filtering",
+     4.43,
+     5.013
+    ],
+    [
+     "options.",
+     5.063,
+     5.587
+    ]
+   ],
+   "actions": [
+    {
+     "click": {
+      "role": "link",
+      "name": "AI Tools"
+     },
+     "at": "directory"
+    },
+    {
+     "wait_for": "#directory"
+    },
+    {
+     "pause": 0.5
+    },
+    {
+     "unfocus": true
+    }
+   ],
+   "card": null
+  },
+  {
+   "id": "filtering",
+   "dur": 7.0,
+   "pre": 0.2,
+   "words": [
+    [
+     "Filter",
+     0.0,
+     0.408
+    ],
+    [
+     "by",
+     0.443,
+     0.618
+    ],
+    [
+     "pricing,",
+     0.633,
+     1.157
+    ],
+    [
+     "then",
+     1.283,
+     1.574
+    ],
+    [
+     "open",
+     1.599,
+     1.89
+    ],
+    [
+     "source,",
+     1.915,
+     2.381
+    ],
+    [
+     "free",
+     2.502,
+     2.793
+    ],
+    [
+     "tier,",
+     2.818,
+     3.168
+    ],
+    [
+     "local",
+     3.278,
+     3.627
+    ],
+    [
+     "models,",
+     3.658,
+     4.124
+    ],
+    [
+     "and",
+     4.244,
+     4.477
+    ],
+    [
+     "MCP",
+     4.497,
+     4.73
+    ],
+    [
+     "support.",
+     4.75,
+     5.274
+    ]
+   ],
+   "actions": [
+    {
+     "wait_for": 2000
+    },
+    {
+     "click": {
+      "role": "button",
+      "name": "Free"
+     },
+     "at": "pricing"
+    },
+    {
+     "wait_for": 500
+    },
+    {
+     "click": {
+      "role": "button",
+      "name": "Open Source"
+     },
+     "at": "open source"
+    },
+    {
+     "wait_for": 500
+    },
+    {
+     "click": {
+      "role": "button",
+      "name": "Free Tier / BYOK"
+     },
+     "at": "free tier"
+    },
+    {
+     "wait_for": 500
+    },
+    {
+     "click": {
+      "role": "button",
+      "name": "Local / Ollama"
+     },
+     "at": "local models"
+    },
+    {
+     "wait_for": 500
+    },
+    {
+     "click": {
+      "role": "button",
+      "name": "MCP Support"
+     },
+     "at": "MCP"
+    },
+    {
+     "wait_for": 500
+    },
+    {
+     "unfocus": true
+    }
+   ],
+   "card": null
+  },
+  {
+   "id": "toolcard",
+   "dur": 7.7,
+   "pre": 0.2,
+   "words": [
+    [
+     "Each",
+     0.0,
+     0.291
+    ],
+    [
+     "tool",
+     0.316,
+     0.608
+    ],
+    [
+     "card",
+     0.633,
+     0.924
+    ],
+    [
+     "shows",
+     0.949,
+     1.299
+    ],
+    [
+     "the",
+     1.329,
+     1.562
+    ],
+    [
+     "logo,",
+     1.582,
+     1.932
+    ],
+    [
+     "category,",
+     2.042,
+     2.624
+    ],
+    [
+     "pricing,",
+     2.755,
+     3.279
+    ],
+    [
+     "and",
+     3.405,
+     3.637
+    ],
+    [
+     "upvotes.",
+     3.658,
+     4.182
+    ],
+    [
+     "Real",
+     4.427,
+     4.718
+    ],
+    [
+     "community",
+     4.744,
+     5.326
+    ],
+    [
+     "upvotes",
+     5.377,
+     5.843
+    ],
+    [
+     "stored",
+     5.883,
+     6.291
+    ],
+    [
+     "persistently.",
+     6.326,
+     7.141
+    ]
+   ],
+   "actions": [
+    {
+     "focus": "main article:first-child",
+     "zoom": 1.5
+    },
+    {
+     "pause": 0.8
+    },
+    {
+     "unfocus": true
+    }
+   ],
+   "card": null
+  },
+  {
+   "id": "end",
+   "dur": 5.1667,
+   "pre": 0.2,
+   "words": [
+    [
+     "KoshAI.",
+     0.0,
+     0.466
+    ],
+    [
+     "Build",
+     0.706,
+     1.056
+    ],
+    [
+     "smarter.",
+     1.086,
+     1.61
+    ],
+    [
+     "Automate",
+     1.856,
+     2.38
+    ],
+    [
+     "faster.",
+     2.425,
+     2.891
+    ],
+    [
+     "Think",
+     3.132,
+     3.481
+    ],
+    [
+     "bigger.",
+     3.511,
+     3.977
+    ]
+   ],
+   "actions": [],
+   "card": {
+    "title": "KoshAI",
+    "subtitle": "Build Smarter. Automate Faster. Think Bigger.",
+    "url": "https://koshai-orcin.vercel.app/"
+   }
+  }
+ ],
+ "every": false
+}

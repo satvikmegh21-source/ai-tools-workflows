@@ -1,0 +1,113 @@
+{
+  "url": "https://koshai-orcin.vercel.app/",
+  "brand": "auto",
+  "hide": ["#cookie-banner", ".intercom-launcher"],
+  "scenes": [
+    {
+      "id": "hook",
+      "voice": "KoshAI curates ninety-eight AI tools and agents with hands-on playbooks and real upvotes.",
+      "min": 5.0,
+      "actions": [
+        {"goto": "/"},
+        {"wait_for": "h1"},
+        {"pause": 0.6}
+      ]
+    },
+    {
+      "id": "directory",
+      "voice": "Open the directory to browse by type, category, pricing, and stack filters.",
+      "min": 5.0,
+      "actions": [
+        {"click": {"text": "Browse Directory"}},
+        {"wait_for": 4000},
+        {"pause": 0.4}
+      ]
+    },
+    {
+      "id": "type-filter",
+      "voice": "Switch between all tools, just tools, or seventy-five autonomous agents.",
+      "min": 4.5,
+      "actions": [
+        {"click": {"role": "button", "name": "AI Agents 75"}},
+        {"wait_for": 2000},
+        {"click": {"role": "button", "name": "AI Tools 23"}},
+        {"wait_for": 2000},
+        {"click": {"role": "button", "name": "All Index 98"}},
+        {"wait_for": 2000}
+      ]
+    },
+    {
+      "id": "category-filter",
+      "voice": "Filter by category — Coding & Dev leads with seventy entries.",
+      "min": 4.5,
+      "actions": [
+        {"click": {"css": "button[aria-label=\"Expand inline category search\"]"}},
+        {"wait_for": 2000},
+        {"pause": 1.0}
+      ]
+    },
+    {
+      "id": "pricing-filter",
+      "voice": "Narrow by pricing — free, freemium, paid, or open source.",
+      "min": 4.0,
+      "actions": [
+        {"scroll": "button:has-text(\"All Models\")"},
+        {"wait_for": 1000},
+        {"click": {"text": "All Models"}},
+        {"wait_for": 2000},
+        {"click": {"text": "Free"}},
+        {"wait_for": 2000},
+        {"pause": 0.4}
+      ]
+    },
+    {
+      "id": "stack-filters",
+      "voice": "Stack filters surface open source, local models, MCP support, and interface types.",
+      "min": 5.0,
+      "camera": {"click_zoom": 1.0},
+      "actions": [
+        {"click": {"text": "Open Source"}, "zoom": false},
+        {"wait_for": 2000},
+        {"click": {"text": "Local / Ollama"}, "zoom": false},
+        {"wait_for": 2000},
+        {"click": {"text": "MCP Support"}, "zoom": false},
+        {"wait_for": 2000},
+        {"click": {"text": "CLI"}, "zoom": false},
+        {"wait_for": 2000}
+      ]
+    },
+    {
+      "id": "tool-card",
+      "voice": "Each card shows real community upvotes, pricing badge, and stack tags — no fake numbers.",
+      "min": 5.0,
+      "actions": [
+        {"click": {"text": "Browse Directory"}},
+        {"wait_for": 3000},
+        {"pause": 0.3},
+        {"focus": {"css": "a[href=\"/guide/omnigent\"]"}, "zoom": 1.5},
+        {"pause": 1.0}
+      ]
+    },
+    {
+      "id": "guide",
+      "voice": "Click through to a step-by-step playbook with copy-ready prompts and model roles.",
+      "min": 5.0,
+      "actions": [
+        {"unfocus": true},
+        {"click": {"text": "How to Use"}},
+        {"wait_for": "text=Source-Grounded Q&A"},
+        {"pause": 0.6}
+      ]
+    },
+    {
+      "id": "end",
+      "voice": "KoshAI — curated AI tools tested for real workflows.",
+      "min": 3.5,
+      "card": {
+        "title": "KoshAI",
+        "subtitle": "Curated AI tools tested for real workflows.",
+        "url": "https://koshai-orcin.vercel.app/"
+      }
+    }
+  ]
+}

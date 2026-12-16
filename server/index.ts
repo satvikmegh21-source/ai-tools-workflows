@@ -23,6 +23,7 @@ import {
   isTrustedCorsOrigin,
   securityHeadersMiddleware,
 } from './middleware/security';
+import { compressionMiddleware } from './middleware/compression';
 import { createAdminRouter } from './routes/admin';
 import { createAgentsRouter, createToolsRouter } from './routes/tools';
 import {
@@ -201,6 +202,7 @@ export function createApp(toolDb: ToolDatabase) {
   app.set('trust proxy', 1);
 
   app.use(securityHeadersMiddleware);
+  app.use(compressionMiddleware);
   app.use(
     cors({
       origin: (origin, callback) => {
@@ -418,6 +420,8 @@ export function createApp(toolDb: ToolDatabase) {
         setHeaders: (res, filePath) => {
           if (filePath.endsWith('.html')) {
             res.setHeader('Cache-Control', 'no-cache');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
           }
         },
       }),

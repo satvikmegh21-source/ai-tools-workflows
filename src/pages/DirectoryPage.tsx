@@ -771,8 +771,25 @@ export function DirectoryPage({
             {Array.from({ length: 6 }).map((_, idx) => (
               <div
                 key={idx}
-                className="min-h-[224px] animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-6"
-              />
+                className="animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-6 space-y-4"
+              >
+                <div className="flex items-start gap-4">
+                  <div className="h-12 w-12 shrink-0 rounded-xl bg-[var(--surface-page)]" />
+                  <div className="flex-1 space-y-2 min-w-0">
+                    <div className="h-5 w-3/4 bg-[var(--surface-page)] rounded" />
+                    <div className="h-4 w-1/2 bg-[var(--surface-page)] rounded" />
+                    <div className="h-4 w-1/3 bg-[var(--surface-page)] rounded" />
+                    <div className="h-3 w-full bg-[var(--surface-page)] rounded" />
+                    <div className="h-3 w-2/3 bg-[var(--surface-page)] rounded" />
+                  </div>
+                </div>
+                <div className="h-4 w-full bg-[var(--surface-page)] rounded" />
+                <div className="h-4 w-5/6 bg-[var(--surface-page)] rounded" />
+                <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]">
+                  <div className="h-8 w-20 bg-[var(--surface-page)] rounded-xl" />
+                  <div className="h-8 w-20 bg-[var(--surface-page)] rounded-xl" />
+                </div>
+              </div>
             ))}
           </div>
         ) : tools.length === 0 ? (

@@ -1,0 +1,85 @@
+{
+  "url": "https://koshai-orcin.vercel.app/",
+  "brand": "auto",
+  "hide": [".intercom-launcher", "#cookie-banner", "[data-testid='cookie-banner']"],
+  "camera": {
+    "click_zoom": 1.4,
+    "type_zoom": 1.5,
+    "max_zoom": 1.7
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "voice": "Building AI workflows? KoshAI curates the tools, agents, and playbooks that actually work.",
+      "min": 4.5,
+      "actions": [
+        {"goto": "/"},
+        {"wait_for": "header"},
+        {"pause": 0.8},
+        {"focus": "h1", "zoom": 1.6},
+        {"unfocus": true}
+      ]
+    },
+    {
+      "id": "hero",
+      "voice": "The hero shows hands-on tested AI platforms with direct links, setup playbooks, and copy-ready prompts verified on real work.",
+      "min": 5.5,
+      "actions": [
+        {"pause": 0.8},
+        {"focus": "section[aria-labelledby]", "zoom": 1.4},
+        {"unfocus": true},
+        {"scroll_by": 300}
+      ]
+    },
+    {
+      "id": "directory",
+      "voice": "Switch to the directory to browse AI tools and autonomous agents with filtering options.",
+      "min": 5.0,
+      "actions": [
+        {"click": {"role": "link", "name": "AI Tools"}, "at": "directory"},
+        {"wait_for": "#directory"},
+        {"pause": 0.5},
+        {"unfocus": true}
+      ]
+    },
+    {
+      "id": "filtering",
+      "voice": "Filter by pricing, then open source, free tier, local models, and MCP support.",
+      "min": 7.0,
+      "actions": [
+        {"wait_for": 2000},
+        {"click": {"role": "button", "name": "Free"}, "at": "pricing"},
+        {"wait_for": 500},
+        {"click": {"role": "button", "name": "Open Source"}, "at": "open source"},
+        {"wait_for": 500},
+        {"click": {"role": "button", "name": "Free Tier / BYOK"}, "at": "free tier"},
+        {"wait_for": 500},
+        {"click": {"role": "button", "name": "Local / Ollama"}, "at": "local models"},
+        {"wait_for": 500},
+        {"click": {"role": "button", "name": "MCP Support"}, "at": "MCP"},
+        {"wait_for": 500},
+        {"unfocus": true}
+      ]
+    },
+    {
+      "id": "toolcard",
+      "voice": "Each tool card shows the logo, category, pricing, and upvotes. Real community upvotes stored persistently.",
+      "min": 5.0,
+      "actions": [
+        {"focus": "main article:first-child", "zoom": 1.5},
+        {"pause": 0.8},
+        {"unfocus": true}
+      ]
+    },
+    {
+      "id": "end",
+      "voice": "KoshAI. Build smarter. Automate faster. Think bigger.",
+      "min": 3.5,
+      "card": {
+        "title": "KoshAI",
+        "subtitle": "Build Smarter. Automate Faster. Think Bigger.",
+        "url": "https://koshai-orcin.vercel.app/"
+      }
+    }
+  ]
+}

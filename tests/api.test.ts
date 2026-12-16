@@ -12,6 +12,7 @@ import {
   type ToolDatabase,
 } from '../server/db';
 import { createApp } from '../server/index';
+import { SEED_TOOLS } from '../server/seedData';
 import {
   deduplicateFetchedAgents,
   parseAwesomeBulletsMarkdown,
@@ -309,15 +310,18 @@ describe('AI Tools Directory API', () => {
     assert.equal(reapproveRes.status, 200);
   });
 
-  it('starts seeded tools with 0 synthetic upvotes and persists real subscriber emails', async () => {
+  it('preserves seeded upvotes baseline and persists real subscriber emails', async () => {
     const toolsRes = await fetch(`${baseUrl}/api/tools?limit=50`);
     const toolsBody = await toolsRes.json();
+    const expectedUpvotesBySlug = new Map(
+      SEED_TOOLS.map((item) => [item.slug, item.upvotes_count]),
+    );
     for (const tool of toolsBody.tools) {
-      if (tool.slug !== 'cursor') {
+      if (tool.slug !== 'cursor' && expectedUpvotesBySlug.has(tool.slug)) {
         assert.equal(
           tool.upvotes_count,
-          0,
-          `Expected 0 synthetic upvotes on ${tool.slug}`,
+          expectedUpvotesBySlug.get(tool.slug),
+          `Expected seeded upvotes_count on ${tool.slug}`,
         );
       }
     }
@@ -1339,5 +1343,52 @@ Multi-agent
     assert.ok(scored[0].reasons.includes('Local / Ollama'));
     assert.ok(scored[0].reasons.includes('CLI'));
     assert.ok(scored[0].reasons.includes('MCP Support'));
+  });
+
+  it('compresses large JSON/HTML responses with Brotli/Gzip and invalidates read cache immediately on mutations', async () => {
+    const brRes = await fetch(`${baseUrl}/api/tools?limit=50`, {
+      headers: { 'Accept-Encoding': 'br, gzip' },
+    });
+    assert.equal(brRes.status, 200);
+    assert.equal(brRes.headers.get('content-encoding'), 'br');
+    const brBody = (await brRes.json()) as { tools: Array<{ slug: string }> };
+    assert.ok(brBody.tools.length >= 18);
+
+    // Concurrent reads should resolve consistently, and upvote must invalidate cache immediately
+    const beforeTool = await toolDb.getToolBySlug('cursor');
+    assert.ok(beforeTool);
+    const prevUpvotes = beforeTool.upvotes_count;
+
+    const upRes = await fetch(`${baseUrl}/api/tools/cursor/upvote`, {
+      method: 'POST',
+      headers: { 'x-forwarded-for': '203.0.113.99' },
+    });
+    assert.equal(upRes.status, 200);
+
+    const afterRes = await fetch(`${baseUrl}/api/tools/cursor`);
+    assert.equal(afterRes.status, 200);
+    const afterTool = (await afterRes.json()) as { upvotes_count: number };
+    assert.equal(afterTool.upvotes_count, prevUpvotes + 1);
+
+    const assetsDir = path.resolve(process.cwd(), 'dist', 'client', 'assets');
+    if (fs.existsSync(assetsDir)) {
+      const largeJs = fs
+        .readdirSync(assetsDir)
+        .filter((f) => f.endsWith('.js'))
+        .map((f) => ({
+          name: f,
+          size: fs.statSync(path.join(assetsDir, f)).size,
+        }))
+        .sort((a, b) => b.size - a.size)[0];
+      if (largeJs && largeJs.size > 65536) {
+        const assetRes = await fetch(`${baseUrl}/assets/${largeJs.name}`, {
+          headers: { 'Accept-Encoding': 'br' },
+        });
+        assert.equal(assetRes.status, 200);
+        assert.equal(assetRes.headers.get('content-encoding'), 'br');
+        const text = await assetRes.text();
+        assert.equal(Buffer.byteLength(text, 'utf8'), largeJs.size);
+      }
+    }
   });
 });

@@ -8,7 +8,7 @@ import {
   type InitialRouteData,
 } from '../shared/seo';
 import { TOOL_CATEGORIES } from '../shared/types';
-import type { ToolDatabase } from './db';
+import { onDatabaseMutation, type ToolDatabase } from './db';
 import {
   buildHeadTags,
   PRODUCTION_SITE_URL,
@@ -24,6 +24,23 @@ type RenderFn = (url: string, initialData: InitialRouteData) => string;
 
 let cachedTemplate: string | null = null;
 let cachedRenderFn: RenderFn | null = null;
+const SSR_CACHE_TTL_MS = 15_000;
+const SSR_CACHE_MAX_ENTRIES = 128;
+let ssrCacheByDb = new WeakMap<
+  ToolDatabase,
+  Map<string, { expiresAt: number; value: { statusCode: number; html: string } }>
+>();
+let sitemapCacheByDb = new WeakMap<
+  ToolDatabase,
+  Map<string, { expiresAt: number; xml: string }>
+>();
+
+export function invalidateSsrCache(): void {
+  ssrCacheByDb = new WeakMap();
+  sitemapCacheByDb = new WeakMap();
+}
+
+onDatabaseMutation(invalidateSsrCache);
 
 function resolveCandidateDirs(): string[] {
   const dirs = [process.cwd()];
@@ -128,12 +145,30 @@ export async function renderSsrPage(
   toolDb: ToolDatabase,
 ): Promise<{ statusCode: number; html: string }> {
   const baseUrl = resolveRequestBaseUrl(req);
+  const reqUrl = req.originalUrl || req.url || '/';
+  const pathname = req.path || '/';
+  const isCacheableRoute =
+    req.method === 'GET' &&
+    pathname !== '/dashboard' &&
+    pathname !== '/admin' &&
+    pathname !== '/admin/login';
+
+  let dbCache = ssrCacheByDb.get(toolDb);
+  if (isCacheableRoute && dbCache) {
+    const hit = dbCache.get(`${baseUrl}|${reqUrl}`);
+    if (hit && hit.expiresAt > Date.now()) {
+      return hit.value;
+    }
+  }
+
   let initialData: InitialRouteData;
+  let dbFallbackUsed = false;
   try {
     initialData = await resolveRouteData(req, toolDb);
   } catch (err) {
+    dbFallbackUsed = true;
     console.error('SSR route metadata DB fallback for', req.originalUrl, err);
-    initialData = resolveRouteSeoFallback(req.path || '/', baseUrl);
+    initialData = resolveRouteSeoFallback(pathname, baseUrl);
   }
 
   const template = getHtmlTemplate();
@@ -148,18 +183,34 @@ export async function renderSsrPage(
     initialData.routeType !== 'admin'
   ) {
     try {
-      appHtml = renderFn(req.originalUrl || req.url, initialData);
+      appHtml = renderFn(reqUrl, initialData);
     } catch (err) {
       console.error('SSR render fallback for', req.originalUrl, err);
     }
   }
 
   const html = injectHeadAndBody(template, headTags, appHtml, dataScript);
-
-  return {
+  const result = {
     statusCode: initialData.statusCode,
     html,
   };
+
+  if (isCacheableRoute && !dbFallbackUsed && result.statusCode === 200) {
+    if (!dbCache) {
+      dbCache = new Map();
+      ssrCacheByDb.set(toolDb, dbCache);
+    }
+    if (dbCache.size >= SSR_CACHE_MAX_ENTRIES) {
+      const oldestKey = dbCache.keys().next().value;
+      if (oldestKey !== undefined) dbCache.delete(oldestKey);
+    }
+    dbCache.set(`${baseUrl}|${reqUrl}`, {
+      expiresAt: Date.now() + SSR_CACHE_TTL_MS,
+      value: result,
+    });
+  }
+
+  return result;
 }
 
 function escapeXml(value: string): string {
@@ -175,10 +226,18 @@ export async function buildSitemapXml(
   baseUrl: string,
   toolDb: ToolDatabase,
 ): Promise<string> {
+  const siteCache = sitemapCacheByDb.get(toolDb);
+  const cachedXml = siteCache?.get(baseUrl);
+  if (cachedXml && cachedXml.expiresAt > Date.now()) {
+    return cachedXml.xml;
+  }
+
   let entries: Array<{ slug: string; category: string; created_at: string }> = [];
+  let dbFailed = false;
   try {
     entries = await toolDb.listSitemapEntries();
   } catch (err) {
+    dbFailed = true;
     console.error('Sitemap entries DB fallback:', err);
   }
 
@@ -261,11 +320,17 @@ export async function buildSitemapXml(
     )
     .join('\n');
 
-  return `<?xml version="1.0" encoding="UTF-8"?>
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${body}
 </urlset>
 `;
+  if (!dbFailed) {
+    const nextCache = siteCache ?? new Map();
+    if (!siteCache) sitemapCacheByDb.set(toolDb, nextCache);
+    nextCache.set(baseUrl, { expiresAt: Date.now() + 60_000, xml });
+  }
+  return xml;
 }
 
 export function buildRobotsTxt(baseUrl: string = PRODUCTION_SITE_URL): string {

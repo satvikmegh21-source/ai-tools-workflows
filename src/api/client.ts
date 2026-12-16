@@ -26,6 +26,73 @@ export {
   parseJsonResponse,
 };
 
+const CLIENT_CACHE_TTL_MS = 15_000;
+const CLIENT_CACHE_MAX = 64;
+const clientReadCache = new Map<string, { expiresAt: number; value: unknown }>();
+const clientInFlight = new Map<string, Promise<unknown>>();
+
+export function invalidateClientCache(): void {
+  clientReadCache.clear();
+  clientInFlight.clear();
+}
+
+function cachedClientGet<T>(
+  key: string,
+  loader: () => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  if (signal?.aborted) {
+    return Promise.reject(new DOMException('Aborted', 'AbortError'));
+  }
+
+  const now = Date.now();
+  const hit = clientReadCache.get(key);
+  if (hit && hit.expiresAt > now) {
+    return Promise.resolve(hit.value as T);
+  }
+
+  let shared = clientInFlight.get(key) as Promise<T> | undefined;
+  if (!shared) {
+    shared = loader()
+      .then((value) => {
+        if (clientReadCache.size >= CLIENT_CACHE_MAX) {
+          const firstKey = clientReadCache.keys().next().value;
+          if (firstKey !== undefined) clientReadCache.delete(firstKey);
+        }
+        clientReadCache.set(key, {
+          expiresAt: Date.now() + CLIENT_CACHE_TTL_MS,
+          value,
+        });
+        return value;
+      })
+      .finally(() => {
+        clientInFlight.delete(key);
+      });
+    clientInFlight.set(key, shared);
+  }
+
+  if (!signal) {
+    return shared;
+  }
+
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    shared.then(
+      (val) => {
+        signal.removeEventListener('abort', onAbort);
+        if (!signal.aborted) resolve(val);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        if (!signal.aborted) reject(err);
+      },
+    );
+  });
+}
+
 export interface ListToolsParams {
   search?: string;
   category?: string;
@@ -73,12 +140,19 @@ export async function fetchTools(
 
   const query = qs.toString();
   const routePath = `/api/tools${query ? `?${query}` : ''}`;
-  const raw = await apiFetchJson<unknown>(
+  const limit = params.limit ?? 12;
+  return cachedClientGet(
     routePath,
-    { signal: params.signal },
-    'Failed to fetch tools',
+    async () => {
+      const raw = await apiFetchJson<unknown>(
+        routePath,
+        {},
+        'Failed to fetch tools',
+      );
+      return normalizeToolsListResponse(raw, routePath, limit);
+    },
+    params.signal,
   );
-  return normalizeToolsListResponse(raw, routePath, params.limit ?? 12);
 }
 
 export async function fetchAgents(
@@ -89,12 +163,19 @@ export async function fetchAgents(
 
   const query = qs.toString();
   const routePath = `/api/agents${query ? `?${query}` : ''}`;
-  const raw = await apiFetchJson<unknown>(
+  const limit = params.limit ?? 12;
+  return cachedClientGet(
     routePath,
-    { signal: params.signal },
-    'Failed to fetch AI agents',
+    async () => {
+      const raw = await apiFetchJson<unknown>(
+        routePath,
+        {},
+        'Failed to fetch AI agents',
+      );
+      return normalizeToolsListResponse(raw, routePath, limit);
+    },
+    params.signal,
   );
-  return normalizeToolsListResponse(raw, routePath, params.limit ?? 12);
 }
 
 export async function fetchCompareTools(
@@ -107,13 +188,17 @@ export async function fetchCompareTools(
   if (cleaned.length === 0) return [];
 
   const routePath = `/api/tools/compare?tools=${encodeURIComponent(cleaned.join(','))}`;
-  const data = await apiFetchJson<{ tools?: ToolWithGuide[] } | ToolWithGuide[]>(
+  return cachedClientGet(
     routePath,
-    { signal },
-    'Failed to load tools for comparison',
+    async () => {
+      const data = await apiFetchJson<
+        { tools?: ToolWithGuide[] } | ToolWithGuide[]
+      >(routePath, {}, 'Failed to load tools for comparison');
+      if (Array.isArray(data)) return data;
+      return Array.isArray(data.tools) ? data.tools : [];
+    },
+    signal,
   );
-  if (Array.isArray(data)) return data;
-  return Array.isArray(data.tools) ? data.tools : [];
 }
 
 export async function fetchToolBySlug(
@@ -121,15 +206,21 @@ export async function fetchToolBySlug(
   signal?: AbortSignal,
 ): Promise<ToolWithGuide> {
   const routePath = `/api/tools/${encodeURIComponent(slug)}`;
-  const res = await apiRequestRaw(routePath, { signal });
-  const contentType = res.headers.get('content-type') ?? '';
-  if (res.status === 404 && isJsonContentType(contentType)) {
-    throw new Error('NOT_FOUND');
-  }
-  return parseJsonResponse<ToolWithGuide>(
-    res,
+  return cachedClientGet(
     routePath,
-    'Failed to load guide',
+    async () => {
+      const res = await apiRequestRaw(routePath);
+      const contentType = res.headers.get('content-type') ?? '';
+      if (res.status === 404 && isJsonContentType(contentType)) {
+        throw new Error('NOT_FOUND');
+      }
+      return parseJsonResponse<ToolWithGuide>(
+        res,
+        routePath,
+        'Failed to load guide',
+      );
+    },
+    signal,
   );
 }
 
@@ -138,27 +229,35 @@ export async function fetchToolAlternatives(
   signal?: AbortSignal,
 ): Promise<{ target: ToolWithGuide; alternatives: Tool[]; total: number }> {
   const routePath = `/api/tools/${encodeURIComponent(slug)}/alternatives`;
-  const res = await apiRequestRaw(routePath, { signal });
-  const contentType = res.headers.get('content-type') ?? '';
-  if (res.status === 404 && isJsonContentType(contentType)) {
-    throw new Error('NOT_FOUND');
-  }
-  return parseJsonResponse<{
-    target: ToolWithGuide;
-    alternatives: Tool[];
-    total: number;
-  }>(res, routePath, 'Failed to load tool alternatives');
+  return cachedClientGet(
+    routePath,
+    async () => {
+      const res = await apiRequestRaw(routePath);
+      const contentType = res.headers.get('content-type') ?? '';
+      if (res.status === 404 && isJsonContentType(contentType)) {
+        throw new Error('NOT_FOUND');
+      }
+      return parseJsonResponse<{
+        target: ToolWithGuide;
+        alternatives: Tool[];
+        total: number;
+      }>(res, routePath, 'Failed to load tool alternatives');
+    },
+    signal,
+  );
 }
 
 export async function upvoteToolBySlug(
   slug: string,
 ): Promise<{ slug: string; upvotes_count: number }> {
   const routePath = `/api/tools/${encodeURIComponent(slug)}/upvote`;
-  return apiFetchJson<{ slug: string; upvotes_count: number }>(
+  const result = await apiFetchJson<{ slug: string; upvotes_count: number }>(
     routePath,
     { method: 'POST' },
     'Failed to upvote tool',
   );
+  invalidateClientCache();
+  return result;
 }
 
 export async function fetchAdminSession(): Promise<AdminAuthState> {
@@ -203,7 +302,7 @@ export async function logoutAdmin(): Promise<AdminAuthState> {
 export async function submitCommunityTool(
   payload: CreateToolPayload,
 ): Promise<ToolWithGuide> {
-  return apiFetchJson<ToolWithGuide>(
+  const created = await apiFetchJson<ToolWithGuide>(
     '/api/tools/submit',
     {
       method: 'POST',
@@ -212,12 +311,14 @@ export async function submitCommunityTool(
     },
     'Unable to submit tool. Please check your inputs.',
   );
+  invalidateClientCache();
+  return created;
 }
 
 export async function createTool(
   payload: CreateToolPayload,
 ): Promise<ToolWithGuide> {
-  return apiFetchJson<ToolWithGuide>(
+  const created = await apiFetchJson<ToolWithGuide>(
     '/api/admin/tools',
     {
       method: 'POST',
@@ -226,6 +327,8 @@ export async function createTool(
     },
     'Unable to publish tool. Please check your inputs.',
   );
+  invalidateClientCache();
+  return created;
 }
 
 export async function fetchAdminTools(): Promise<Tool[]> {
@@ -249,7 +352,7 @@ export async function adminUpdateTool(
   payload: UpdateToolPayload,
 ): Promise<ToolWithGuide> {
   const routePath = `/api/admin/tools/${encodeURIComponent(slug)}`;
-  return apiFetchJson<ToolWithGuide>(
+  const updated = await apiFetchJson<ToolWithGuide>(
     routePath,
     {
       method: 'PATCH',
@@ -258,24 +361,30 @@ export async function adminUpdateTool(
     },
     'Unable to update tool.',
   );
+  invalidateClientCache();
+  return updated;
 }
 
 export async function adminApproveTool(slug: string): Promise<Tool> {
   const routePath = `/api/admin/tools/${encodeURIComponent(slug)}/approve`;
-  return apiFetchJson<Tool>(
+  const approved = await apiFetchJson<Tool>(
     routePath,
     { method: 'POST' },
     'Unable to approve tool.',
   );
+  invalidateClientCache();
+  return approved;
 }
 
 export async function adminRejectTool(slug: string): Promise<Tool> {
   const routePath = `/api/admin/tools/${encodeURIComponent(slug)}/reject`;
-  return apiFetchJson<Tool>(
+  const rejected = await apiFetchJson<Tool>(
     routePath,
     { method: 'POST' },
     'Unable to reject tool.',
   );
+  invalidateClientCache();
+  return rejected;
 }
 
 export async function adminDeleteTool(slug: string): Promise<void> {
@@ -285,13 +394,14 @@ export async function adminDeleteTool(slug: string): Promise<void> {
     { method: 'DELETE' },
     'Unable to delete tool.',
   );
+  invalidateClientCache();
 }
 
 export async function adminSyncAgents(
   maxAgents = 75,
 ): Promise<AgentSyncSummary> {
   try {
-    return await apiFetchJson<AgentSyncSummary>(
+    const summary = await apiFetchJson<AgentSyncSummary>(
       '/api/admin/sync-agents',
       {
         method: 'POST',
@@ -300,6 +410,8 @@ export async function adminSyncAgents(
       },
       'Failed to sync AI agents from GitHub.',
     );
+    invalidateClientCache();
+    return summary;
   } catch (err) {
     if (err instanceof ApiClientError && err.status === 401) {
       throw new Error('UNAUTHORIZED');

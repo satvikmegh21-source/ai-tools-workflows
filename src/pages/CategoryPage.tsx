@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Layers } from 'lucide-react';
-import { motion } from 'motion/react';
 import {
   buildCategoryFaqs,
   buildCategorySeo,
@@ -28,7 +27,6 @@ import { ContinuousTabs } from '@/components/watermelon/ContinuousTabs';
 import { FeedbackAction } from '@/components/watermelon/FeedbackAction';
 import { Footer } from '@/components/watermelon/Footer';
 import {
-  LANDING_CONTAINER_VARIANTS,
   LandingScrollItem,
   LandingScrollSection,
 } from '@/components/watermelon/LandingMotion';
@@ -127,23 +125,26 @@ export function CategoryPage({
     tools,
   );
 
-  const handleUpvote = (toolSlug: string) => {
-    if (upvotedSlugs.has(toolSlug)) return;
-    setData((prev) =>
-      prev
-        ? {
-            ...prev,
-            tools: prev.tools.map((t: Tool) =>
-              t.slug === toolSlug
-                ? { ...t, upvotes_count: t.upvotes_count + 1 }
-                : t,
-            ),
-          }
-        : prev,
-    );
-    onRecordUpvote(toolSlug);
-    upvoteToolBySlug(toolSlug).catch(() => {});
-  };
+  const handleUpvote = useCallback(
+    (toolSlug: string) => {
+      if (upvotedSlugs.has(toolSlug)) return;
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              tools: prev.tools.map((t: Tool) =>
+                t.slug === toolSlug
+                  ? { ...t, upvotes_count: t.upvotes_count + 1 }
+                  : t,
+              ),
+            }
+          : prev,
+      );
+      onRecordUpvote(toolSlug);
+      upvoteToolBySlug(toolSlug).catch(() => {});
+    },
+    [upvotedSlugs, onRecordUpvote],
+  );
 
   const pricingTabs = ['All', ...PRICING_MODELS].map((model) => ({
     id: model,
@@ -227,13 +228,7 @@ export function CategoryPage({
             </button>
           </div>
         ) : (
-          <motion.div
-            key={`${slug}-${pricing}`}
-            variants={LANDING_CONTAINER_VARIANTS}
-            initial="hidden"
-            animate="visible"
-            className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
-          >
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {tools.map((tool, idx) => (
               <ToolCard
                 key={tool.id}
@@ -243,7 +238,7 @@ export function CategoryPage({
                 onUpvote={handleUpvote}
               />
             ))}
-          </motion.div>
+          </div>
         )}
 
         {/* Sibling Category Tracks for crawlability */}

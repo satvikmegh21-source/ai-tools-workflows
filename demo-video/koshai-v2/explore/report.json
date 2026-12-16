@@ -1,0 +1,1237 @@
+{
+ "url": "https://koshai-orcin.vercel.app/",
+ "title": "KoshAI — AI Tools, Autonomous Agents & Developer Workflows (2026)",
+ "description": "Browse 98 hands-on tested AI tools, autonomous agents & developer workflows across 7 categories with setup playbooks, MCP flags, and copy-ready prompts.",
+ "headings": [
+  "H1: Curated AI Tools Tested for Real Workflows",
+  "H2: // FEATURED SPOTLIGHT",
+  "H3: NotebookLM",
+  "H3: Perplexity",
+  "H3: ElevenLabs",
+  "H2: NotebookLM",
+  "H2: Perplexity",
+  "H2: ElevenLabs",
+  "H2: Cursor",
+  "H2: Runway",
+  "H2: Midjourney",
+  "H2: ChatGPT",
+  "H2: Claude",
+  "H2: Omnigent",
+  "H2: OpenHands",
+  "H2: Octochains",
+  "H2: MiroFish",
+  "H2: // BROWSE BY AI CATEGORY",
+  "H2: AI Directory FAQ",
+  "H2: // CATEGORIES",
+  "H2: // TRACKS",
+  "H2: // INDEX & INFO",
+  "H2: // POPULAR SEARCHES & COLLECTIONS"
+ ],
+ "copy": "CURATED\nEvery indexed AI tool includes a step-by-step workflow playbook & copy-ready starter prompts.\nExplore featured guide\nKoshAI\nAI Tools\nAI Agents\nDiscover Agents\nMethodology\nCategories\nDashboard\nK\nTheme: Light\n?\nAdd New\nNO\nPE\nEL\nCU\n98 Hands-On Tested AI Tools & Agents\nCurated AI Tools\nTested for Real Workflows\nDirect platform links, step-by-step setup playbooks, agent model roles, and copy-ready prompts verified on real work.\nBrowse Directory\nOpen Dashboard\nPractical step-by-step playbooks tested on concrete inputs and outputs.\nEvery specialized agent and model role documented per platform.\nReal community upvotes stored persistently with zero fake numbers.\nScroll to Discover\nINDEXED PLATFORMS\n98\nWORKFLOW TRACKS\n7\nFEATURED PLAYBOOKS\n8\nUSER UPVOTES\n1\n// FEATURED SPOTLIGHT\nClick any card for a side-by-side playbook preview\nNO\nFREE\nRESEARCH & SEARCH\nNotebookLM\nSource-grounded research notebook turning uploaded docs into cited Q&A and Audio Overviews.\nPE\nFREEMIUM\nRESEARCH & SEARCH\nPerplexity\nReal-time answer engine pairing live web search with inline source citations.\nEL\nFREEMIUM\nAUDIO & VOICE\nElevenLabs\nStudio-grade neural voice synthesis, multilingual dubbing, and conversational audio.\nAll Index\n98\nAI Tools\n23\nAI Agents\n75\nCurated AI platforms & autonomous agents with how-to playbooks\nAll\n98\nLLMs & Chat\n5\nImage Generation\n3\nVideo & Motion\n3\nCoding & Dev\n70\nAudio & Voice\n3\nResearch & Search\n4\nProductivity\n10\nPRICING:\nAll Models\nFree\nFreemium\nPaid\nOpen Source\n98\ntools\nPopular\nNewest\nSTACK:\nOpen Source\nFree Tier / BYOK\nLocal / Ollama\nMCP Support\nCLI\nIDE\nWeb\nNO\nNotebookLM\nFEATURED\nResearch & Search\nFree\n0\nSource-grounded research notebook turning uploaded docs into cited Q&A and Audio Overviews.\nMODELS & AGENTS (3)\nView uses\nSource-Grounded Q&A\nAudio Overview Studio\nMind Map & Study Guide\nVisit Tool\nCompare\nHow to Use\nPE\nPerplexity\nFEATURED\nResearch & Search\nFreemium\n0\nReal-time answer engine pairing live web search with inline source citations.\nMODELS & AGENTS (3)\nView uses\nPro Search\nDeep Research\nFocus Modes (Academic / Web / Finance)\nVisit Tool\nCompare\nHow to Use\nEL\nElevenLabs\nFEATURED\nAudio & Voice\nFreemium\n0\nStudio-grade neural voice synthesis, multilingual dubbing, and conversational audio.\nMODELS & AGENTS (3)\nView uses\nMultilingual v2 & Flash v2.5\nConversational AI Agent\nDubbing Studio & Sound Effects\nVisit Tool\nCompare\nHow to Use\nCU\nCursor\nFEATURED\nCoding & Dev\nFreemium\n0\nAI-native code editor with full-repo indexing, Tab prediction, and multi-file Agent mode.\nMODELS & AGENTS (4)\nView uses\nAgent Mode (Composer)\nTab Prediction\nAsk / Chat Mode\n+1 more\nVisit Tool\nCompare\nHow to Use\nRU\nRunway\nFEATURED\nVideo & Motion\nFreemium\n0\nBrowser-based AI video studio with Gen-4 generation, camera sliders, and Act-One.\nMODELS & AGENTS (3)\nView uses\nGen-4 / Gen-4 Turbo\nAct-One\nCamera Control & Motion Brush\nVisit Tool\nCompare\nHow to Use\nMI\nMidjourney\nFEATURED\nImage Generation\nPaid\n0\nArt-directed image generation with granular lighting, texture, and composition control.\nMODELS & AGENTS (3)\nView uses\nMidjourney v7\nNiji v6\nWeb Editor & Vary (Region)\nVisit Tool\nCompare\nHow to Use\nCH\nChatGPT\nFEATURED\nLLMs & Chat\nFreemium\n0\nMultimodal conversational workspace with Canvas editing, vision, and custom GPTs.\nMODELS & AGENTS (4)\nView uses\nGPT-4o\no3 / o4-mini\nDeep Research Agent\n+1 more\nVisit Tool\nCompare\nHow to Use\nCL\nClaude\nFEATURED\nLLMs & Chat\nFreemium\n0\nHigh-context reasoning assistant for nuanced writing, analysis, and code architecture.\nMODELS & AGENTS (4)\nView uses\nClaude Opus 4\nClaude Sonnet 4\nClaude Haiku\n+1 more\nVisit Tool\nCompare\nHow to Use\nOM\nOmnigent\nAGENT\nMulti-Agent Orchestration\nOpen Source\nStack: GitHub Open Source\n1\nOpen-source meta-harness that orchestrates Claude Code, Codex, Cursor, OpenCode, Hermes, and Pi under one policy/sandboxing layer. Cloud sandboxes (Modal, Daytona, E2B,...\nMODELS & AGENTS (1)\nView uses\nOmnigent\nVisit Agent\nCompare\nHow to Use\nOP\nOpenHands\nCoding & Dev\nFreemium\n0\nOpen-source autonomous AI software engineering agent that writes, tests, and ships code in a sandboxed environment.\nVisit Tool\nCompare\nHow to Use\nOC\nOctochains\nAGENT\nMulti-Agent Orchestration\nOpen Source\nStack: GitHub Open Source\n0\nParallel isolated multi-agent reasoning with centralized aggregation for high-stakes decision-making.\nMODELS & AGENTS (1)\nView uses\nOctochains\nVisit Agent\nCompare\nHow to Use\nMI\nMiroFish\nAGENT\nMulti-Agent Orchestration\nOpen Source\nStack: GitHub Open Source\n0\nConcise and universal swarm intelligence engine for forecasting and prediction. Upload seed material, describe goals in natural language, get a detailed prediction report...\nMODELS & AGENTS (1)\nView uses\nMiroFish\nVisit Agent\nCompare\nHow to Use\nShowing 1–12 of 98 tools\nBack\n1\n2\n3\n4\n5\n6\n7\n8\n9\nNext\n// BROWSE BY AI CATEGORY\nReview methodology →\nLLMs & Chat (5)\nImage Generation (3)\nVideo & Motion (3)\nCoding & Dev (70)\nAudio & Voice (3)\nResearch & Search (4)\nProductivity (10)\nAI Directory FAQ\nWhat is KoshAI and how are AI tools reviewed?\nKoshAI is a curated directory of 98 practical AI tools paired with step-by-step setup guides and copy-ready prompts. Every listing is hands-on tested for real input/output behavior, pricing limits, and workflow reliability.\nAre the AI tools in this directory free to use?\nEach tool is labeled as Free, Freemium, Paid, or Open Source. You can filter directly by pricing model on the main directory or browse category pages to find open-weight and zero-cost alternatives.\nHow do I use the starter prompts in each workflow guide?\nOpen any tool guide, review the setup steps, and click Copy prompt on a starter template. Replace the bracketed placeholders with your own code, documents, or parameters before running.\nWho curates and maintains the KoshAI workflow guides?\nAll workflow guides are researched, tested, and maintained by Satvik, a B.Tech Computer Science student and AI builder documenting reproducible engineering and creative workflows.\nSA\nTested & curated by Satvik, B.Tech CS student & AI builder\nHands",
+ "elements": [
+  {
+   "tag": "a",
+   "text": "Explore featured guide",
+   "selector": {
+    "text": "Explore featured guide"
+   },
+   "href": "/guide/claude-sonnet",
+   "y": 10,
+   "in_first_screen": true
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Dismiss announcement",
+   "selector": "button[aria-label=\"Dismiss announcement\"]",
+   "y": 8,
+   "in_first_screen": true
+  },
+  {
+   "tag": "a",
+   "text": "KoshAI",
+   "selector": {
+    "text": "KoshAI"
+   },
+   "href": "/",
+   "y": 55,
+   "in_first_screen": true
+  },
+  {
+   "tag": "a",
+   "text": "AI Tools",
+   "selector": {
+    "text": "AI Tools"
+   },
+   "href": "/",
+   "y": 55,
+   "in_first_screen": true
+  },
+  {
+   "tag": "a",
+   "text": "AI Agents",
+   "selector": {
+    "text": "AI Agents"
+   },
+   "href": "/?type=agent#directory",
+   "y": 55,
+   "in_first_screen": true
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Discover Agents",
+   "selector": {
+    "text": "Discover Agents"
+   },
+   "y": 55,
+   "in_first_screen": true
+  },
+  {
+   "tag": "a",
+   "text": "Methodology",
+   "selector": {
+    "text": "Methodology"
+   },
+   "href": "/about",
+   "y": 55,
+   "in_first_screen": true
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Categories",
+   "selector": {
+    "text": "Categories"
+   },
+   "y": 55,
+   "in_first_screen": true
+  },
+  {
+   "tag": "a",
+   "text": "Dashboard",
+   "selector": {
+    "text": "Dashboard"
+   },
+   "href": "/dashboard",
+   "y": 55,
+   "in_first_screen": true
+  },
+  {
+   "tag": "input",
+   "type": "search",
+   "text": "Search AI tools",
+   "selector": "input[aria-label=\"Search AI tools\"]",
+   "y": 53,
+   "in_first_screen": true
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "K",
+   "selector": {
+    "text": "K"
+   },
+   "y": 61,
+   "in_first_screen": true
+  },
+  {
+   "tag": "a",
+   "text": "GitHub Repository",
+   "selector": {
+    "text": "GitHub Repository"
+   },
+   "href": "https://github.com/satvikmegh21-source/ai-tools-workflows",
+   "y": 53,
+   "in_first_screen": true
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Theme: Light",
+   "selector": {
+    "text": "Theme: Light"
+   },
+   "y": 53,
+   "in_first_screen": true
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "?",
+   "selector": "button[aria-label=\"Open profile settings\"]",
+   "y": 53,
+   "in_first_screen": true
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Add New",
+   "selector": {
+    "text": "Add New"
+   },
+   "y": 53,
+   "in_first_screen": true
+  },
+  {
+   "tag": "a",
+   "text": "Browse Directory",
+   "selector": {
+    "text": "Browse Directory"
+   },
+   "href": "#directory",
+   "y": 513,
+   "in_first_screen": true
+  },
+  {
+   "tag": "a",
+   "text": "Open Dashboard",
+   "selector": {
+    "text": "Open Dashboard"
+   },
+   "href": "/dashboard",
+   "y": 510,
+   "in_first_screen": true
+  },
+  {
+   "tag": "a",
+   "text": "Scroll to Discover",
+   "selector": {
+    "text": "Scroll to Discover"
+   },
+   "href": "#directory",
+   "y": 656,
+   "in_first_screen": true
+  },
+  {
+   "tag": "div",
+   "text": "NO FREE RESEARCH & SEARCH NotebookLM Source-grounded research notebook",
+   "selector": "div[aria-label=\"Inspect NotebookLM spotlight preview\"]",
+   "y": 952,
+   "in_first_screen": false
+  },
+  {
+   "tag": "div",
+   "text": "PE FREEMIUM RESEARCH & SEARCH Perplexity Real-time answer engine pairi",
+   "selector": "div[aria-label=\"Inspect Perplexity spotlight preview\"]",
+   "y": 952,
+   "in_first_screen": false
+  },
+  {
+   "tag": "div",
+   "text": "EL FREEMIUM AUDIO & VOICE ElevenLabs Studio-grade neural voice synthes",
+   "selector": "div[aria-label=\"Inspect ElevenLabs spotlight preview\"]",
+   "y": 952,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "All Index 98",
+   "selector": {
+    "text": "All Index 98"
+   },
+   "y": 1220,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "AI Tools 23",
+   "selector": {
+    "text": "AI Tools 23"
+   },
+   "y": 1220,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "AI Agents 75",
+   "selector": {
+    "text": "AI Agents 75"
+   },
+   "y": 1220,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Expand inline category search",
+   "selector": "button[aria-label=\"Expand inline category search\"]",
+   "y": 1296,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "All 98",
+   "selector": {
+    "text": "All 98"
+   },
+   "y": 1285,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "LLMs & Chat 5",
+   "selector": {
+    "text": "LLMs & Chat 5"
+   },
+   "y": 1285,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Image Generation 3",
+   "selector": {
+    "text": "Image Generation 3"
+   },
+   "y": 1285,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Video & Motion 3",
+   "selector": {
+    "text": "Video & Motion 3"
+   },
+   "y": 1285,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Coding & Dev 70",
+   "selector": {
+    "text": "Coding & Dev 70"
+   },
+   "y": 1285,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Audio & Voice 3",
+   "selector": {
+    "text": "Audio & Voice 3"
+   },
+   "y": 1285,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Research & Search 4",
+   "selector": {
+    "text": "Research & Search 4"
+   },
+   "y": 1285,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Productivity 10",
+   "selector": {
+    "text": "Productivity 10"
+   },
+   "y": 1317,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "All Models",
+   "selector": {
+    "text": "All Models"
+   },
+   "y": 1379,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Free",
+   "selector": {
+    "text": "Free"
+   },
+   "y": 1379,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Freemium",
+   "selector": {
+    "text": "Freemium"
+   },
+   "y": 1379,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Paid",
+   "selector": {
+    "text": "Paid"
+   },
+   "y": 1379,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Open Source",
+   "selector": {
+    "text": "Open Source"
+   },
+   "y": 1379,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Popular",
+   "selector": {
+    "text": "Popular"
+   },
+   "y": 1378,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Newest",
+   "selector": {
+    "text": "Newest"
+   },
+   "y": 1378,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Open Source",
+   "selector": {
+    "text": "Open Source"
+   },
+   "y": 1443,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Free Tier / BYOK",
+   "selector": {
+    "text": "Free Tier / BYOK"
+   },
+   "y": 1443,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Local / Ollama",
+   "selector": {
+    "text": "Local / Ollama"
+   },
+   "y": 1443,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "MCP Support",
+   "selector": {
+    "text": "MCP Support"
+   },
+   "y": 1443,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "CLI",
+   "selector": {
+    "text": "CLI"
+   },
+   "y": 1443,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "IDE",
+   "selector": {
+    "text": "IDE"
+   },
+   "y": 1443,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Web",
+   "selector": {
+    "text": "Web"
+   },
+   "y": 1443,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "NotebookLM",
+   "selector": {
+    "text": "NotebookLM"
+   },
+   "href": "/guide/notebooklm",
+   "y": 1555,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "0",
+   "selector": "button[aria-label=\"Upvote NotebookLM (0 upvotes)\"]",
+   "y": 1553,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "View uses",
+   "selector": {
+    "text": "View uses"
+   },
+   "y": 1696,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Visit Tool",
+   "selector": {
+    "text": "Visit Tool"
+   },
+   "href": "https://notebooklm.google.com/",
+   "y": 1854,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Compare",
+   "selector": {
+    "text": "Compare"
+   },
+   "y": 1854,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "How to Use",
+   "selector": {
+    "text": "How to Use"
+   },
+   "href": "/guide/notebooklm",
+   "y": 1855,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Perplexity",
+   "selector": {
+    "text": "Perplexity"
+   },
+   "href": "/guide/perplexity",
+   "y": 1555,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "0",
+   "selector": "button[aria-label=\"Upvote Perplexity (0 upvotes)\"]",
+   "y": 1553,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "View uses",
+   "selector": {
+    "text": "View uses"
+   },
+   "y": 1696,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Visit Tool",
+   "selector": {
+    "text": "Visit Tool"
+   },
+   "href": "https://www.perplexity.ai/",
+   "y": 1854,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Compare",
+   "selector": {
+    "text": "Compare"
+   },
+   "y": 1854,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "How to Use",
+   "selector": {
+    "text": "How to Use"
+   },
+   "href": "/guide/perplexity",
+   "y": 1855,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "ElevenLabs",
+   "selector": {
+    "text": "ElevenLabs"
+   },
+   "href": "/guide/elevenlabs",
+   "y": 1555,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "0",
+   "selector": "button[aria-label=\"Upvote ElevenLabs (0 upvotes)\"]",
+   "y": 1553,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "View uses",
+   "selector": {
+    "text": "View uses"
+   },
+   "y": 1696,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Visit Tool",
+   "selector": {
+    "text": "Visit Tool"
+   },
+   "href": "https://elevenlabs.io/",
+   "y": 1854,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Compare",
+   "selector": {
+    "text": "Compare"
+   },
+   "y": 1854,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "How to Use",
+   "selector": {
+    "text": "How to Use"
+   },
+   "href": "/guide/elevenlabs",
+   "y": 1855,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Cursor",
+   "selector": {
+    "text": "Cursor"
+   },
+   "href": "/guide/cursor",
+   "y": 1964,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "0",
+   "selector": "button[aria-label=\"Upvote Cursor (0 upvotes)\"]",
+   "y": 1962,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "View uses",
+   "selector": {
+    "text": "View uses"
+   },
+   "y": 2105,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Visit Tool",
+   "selector": {
+    "text": "Visit Tool"
+   },
+   "href": "https://www.cursor.com/",
+   "y": 2234,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Compare",
+   "selector": {
+    "text": "Compare"
+   },
+   "y": 2234,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "How to Use",
+   "selector": {
+    "text": "How to Use"
+   },
+   "href": "/guide/cursor",
+   "y": 2235,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Runway",
+   "selector": {
+    "text": "Runway"
+   },
+   "href": "/guide/runway-gen",
+   "y": 1964,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "0",
+   "selector": "button[aria-label=\"Upvote Runway (0 upvotes)\"]",
+   "y": 1962,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "View uses",
+   "selector": {
+    "text": "View uses"
+   },
+   "y": 2105,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Visit Tool",
+   "selector": {
+    "text": "Visit Tool"
+   },
+   "href": "https://runwayml.com/",
+   "y": 2234,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Compare",
+   "selector": {
+    "text": "Compare"
+   },
+   "y": 2234,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "How to Use",
+   "selector": {
+    "text": "How to Use"
+   },
+   "href": "/guide/runway-gen",
+   "y": 2235,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Midjourney",
+   "selector": {
+    "text": "Midjourney"
+   },
+   "href": "/guide/midjourney",
+   "y": 1964,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "0",
+   "selector": "button[aria-label=\"Upvote Midjourney (0 upvotes)\"]",
+   "y": 1962,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "View uses",
+   "selector": {
+    "text": "View uses"
+   },
+   "y": 2105,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Visit Tool",
+   "selector": {
+    "text": "Visit Tool"
+   },
+   "href": "https://www.midjourney.com/",
+   "y": 2234,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Compare",
+   "selector": {
+    "text": "Compare"
+   },
+   "y": 2234,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "How to Use",
+   "selector": {
+    "text": "How to Use"
+   },
+   "href": "/guide/midjourney",
+   "y": 2235,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "ChatGPT",
+   "selector": {
+    "text": "ChatGPT"
+   },
+   "href": "/guide/chatgpt",
+   "y": 2344,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "0",
+   "selector": "button[aria-label=\"Upvote ChatGPT (0 upvotes)\"]",
+   "y": 2342,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "View uses",
+   "selector": {
+    "text": "View uses"
+   },
+   "y": 2485,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Visit Tool",
+   "selector": {
+    "text": "Visit Tool"
+   },
+   "href": "https://chatgpt.com/",
+   "y": 2634,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Compare",
+   "selector": {
+    "text": "Compare"
+   },
+   "y": 2634,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "How to Use",
+   "selector": {
+    "text": "How to Use"
+   },
+   "href": "/guide/chatgpt",
+   "y": 2635,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Claude",
+   "selector": {
+    "text": "Claude"
+   },
+   "href": "/guide/claude-sonnet",
+   "y": 2344,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "0",
+   "selector": "button[aria-label=\"Upvote Claude (0 upvotes)\"]",
+   "y": 2342,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "View uses",
+   "selector": {
+    "text": "View uses"
+   },
+   "y": 2485,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Visit Tool",
+   "selector": {
+    "text": "Visit Tool"
+   },
+   "href": "https://claude.ai/",
+   "y": 2634,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Compare",
+   "selector": {
+    "text": "Compare"
+   },
+   "y": 2634,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "How to Use",
+   "selector": {
+    "text": "How to Use"
+   },
+   "href": "/guide/claude-sonnet",
+   "y": 2635,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Omnigent",
+   "selector": {
+    "text": "Omnigent"
+   },
+   "href": "/guide/omnigent",
+   "y": 2344,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "1",
+   "selector": "button[aria-label=\"Upvote Omnigent (1 upvotes)\"]",
+   "y": 2342,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "View uses",
+   "selector": {
+    "text": "View uses"
+   },
+   "y": 2533,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Visit Agent",
+   "selector": {
+    "text": "Visit Agent"
+   },
+   "href": "https://github.com/omnigent-ai/omnigent",
+   "y": 2634,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Compare",
+   "selector": {
+    "text": "Compare"
+   },
+   "y": 2634,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "How to Use",
+   "selector": {
+    "text": "How to Use"
+   },
+   "href": "/guide/omnigent",
+   "y": 2635,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "OpenHands",
+   "selector": {
+    "text": "OpenHands"
+   },
+   "href": "/guide/openhands",
+   "y": 2744,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "0",
+   "selector": "button[aria-label=\"Upvote OpenHands (0 upvotes)\"]",
+   "y": 2742,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Visit Tool",
+   "selector": {
+    "text": "Visit Tool"
+   },
+   "href": "https://www.openhands.dev/",
+   "y": 3033,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Compare",
+   "selector": {
+    "text": "Compare"
+   },
+   "y": 3033,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "How to Use",
+   "selector": {
+    "text": "How to Use"
+   },
+   "href": "/guide/openhands",
+   "y": 3034,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Octochains",
+   "selector": {
+    "text": "Octochains"
+   },
+   "href": "/guide/octochains",
+   "y": 2744,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "0",
+   "selector": "button[aria-label=\"Upvote Octochains (0 upvotes)\"]",
+   "y": 2742,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "View uses",
+   "selector": {
+    "text": "View uses"
+   },
+   "y": 2932,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Visit Agent",
+   "selector": {
+    "text": "Visit Agent"
+   },
+   "href": "https://github.com/ahmadvh/octochains",
+   "y": 3033,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Compare",
+   "selector": {
+    "text": "Compare"
+   },
+   "y": 3033,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "How to Use",
+   "selector": {
+    "text": "How to Use"
+   },
+   "href": "/guide/octochains",
+   "y": 3034,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "MiroFish",
+   "selector": {
+    "text": "MiroFish"
+   },
+   "href": "/guide/mirofish",
+   "y": 2744,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "0",
+   "selector": "button[aria-label=\"Upvote MiroFish (0 upvotes)\"]",
+   "y": 2742,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "View uses",
+   "selector": {
+    "text": "View uses"
+   },
+   "y": 2932,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "Visit Agent",
+   "selector": {
+    "text": "Visit Agent"
+   },
+   "href": "https://github.com/666ghj/MiroFish",
+   "y": 3033,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Compare",
+   "selector": {
+    "text": "Compare"
+   },
+   "y": 3033,
+   "in_first_screen": false
+  },
+  {
+   "tag": "a",
+   "text": "How to Use",
+   "selector": {
+    "text": "How to Use"
+   },
+   "href": "/guide/mirofish",
+   "y": 3034,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "Back",
+   "selector": {
+    "text": "Back"
+   },
+   "y": 3182,
+   "in_first_screen": false
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "1",
+   "selector": {
+    "text": "1"
+   },
+   "y": 3180,
+   "in_first_screen": false
+  }
+ ],
+ "internal_links": [
+  "https://koshai-orcin.vercel.app/guide/claude-sonnet",
+  "https://koshai-orcin.vercel.app/",
+  "https://koshai-orcin.vercel.app/?type=agent#directory",
+  "https://koshai-orcin.vercel.app/about",
+  "https://koshai-orcin.vercel.app/dashboard",
+  "https://koshai-orcin.vercel.app/#directory",
+  "https://koshai-orcin.vercel.app/guide/notebooklm",
+  "https://koshai-orcin.vercel.app/guide/perplexity",
+  "https://koshai-orcin.vercel.app/guide/elevenlabs",
+  "https://koshai-orcin.vercel.app/guide/cursor",
+  "https://koshai-orcin.vercel.app/guide/runway-gen",
+  "https://koshai-orcin.vercel.app/guide/midjourney",
+  "https://koshai-orcin.vercel.app/guide/chatgpt",
+  "https://koshai-orcin.vercel.app/guide/omnigent",
+  "https://koshai-orcin.vercel.app/guide/openhands",
+  "https://koshai-orcin.vercel.app/guide/octochains",
+  "https://koshai-orcin.vercel.app/guide/mirofish",
+  "https://koshai-orcin.vercel.app/category/llms-and-chat",
+  "https://koshai-orcin.vercel.app/category/image-generation",
+  "https://koshai-orcin.vercel.app/category/video-and-motion",
+  "https://koshai-orcin.vercel.app/category/coding-and-dev",
+  "https://koshai-orcin.vercel.app/category/audio-and-voice",
+  "https://koshai-orcin.vercel.app/category/research-and-search",
+  "https://koshai-orcin.vercel.app/category/productivity",
+  "https://koshai-orcin.vercel.app/sitemap.xml",
+  "https://koshai-orcin.vercel.app/best/open-source-ai-agents",
+  "https://koshai-orcin.vercel.app/best/free-ai-coding-tools",
+  "https://koshai-orcin.vercel.app/best/local-ollama-tools",
+  "https://koshai-orcin.vercel.app/best/mcp-servers",
+  "https://koshai-orcin.vercel.app/best/cli-ai-agents",
+  "https://koshai-orcin.vercel.app/alternatives/cursor",
+  "https://koshai-orcin.vercel.app/alternatives/claude-sonnet",
+  "https://koshai-orcin.vercel.app/alternatives/chatgpt",
+  "https://koshai-orcin.vercel.app/alternatives/github-copilot",
+  "https://koshai-orcin.vercel.app/alternatives/perplexity",
+  "https://koshai-orcin.vercel.app/alternatives/n8n"
+ ],
+ "page_height": 4851,
+ "inner_scroller": false,
+ "robots": {
+  "found": true,
+  "allowed": true,
+  "rule": "allow: /"
+ }
+}

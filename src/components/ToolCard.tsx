@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -20,6 +20,7 @@ import {
 } from '@/components/watermelon/LandingMotion';
 import { ShimmerButton } from '@/components/watermelon/ShimmerButton';
 import { useOptionalCompare } from '@/context/CompareContext';
+import { usePrefersReducedMotion } from '@/utils/reducedMotion';
 import { ToolMonogram } from './ToolMonogram';
 
 interface ToolCardProps {
@@ -50,7 +51,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-export function ToolCard({
+export const ToolCard = memo(function ToolCard({
   tool,
   hasUpvoted,
   onUpvote,
@@ -59,24 +60,10 @@ export function ToolCard({
 }: ToolCardProps) {
   const cardRef = useRef<HTMLElement>(null);
   const rafRef = useRef<number | null>(null);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const prefersReducedMotion = usePrefersReducedMotion();
   const [agentsExpanded, setAgentsExpanded] = useState(false);
   const compareCtx = useOptionalCompare();
   const isComparing = compareCtx ? compareCtx.isSelected(tool.slug) : false;
-
-  const [sheen, setSheen] = useState({
-    x: 50,
-    y: 50,
-    isHovered: false,
-  });
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const updatePreference = () => setPrefersReducedMotion(mediaQuery.matches);
-    updatePreference();
-    mediaQuery.addEventListener('change', updatePreference);
-    return () => mediaQuery.removeEventListener('change', updatePreference);
-  }, []);
 
   useEffect(() => {
     return () => {
@@ -93,21 +80,17 @@ export function ToolCard({
       if (!el) return;
 
       const rect = el.getBoundingClientRect();
-      const relX = (event.clientX - rect.left) / rect.width;
-      const relY = (event.clientY - rect.top) / rect.height;
-
-      const sheenX = clamp(relX * 100, 0, 100);
-      const sheenY = clamp(relY * 100, 0, 100);
+      if (rect.width === 0 || rect.height === 0) return;
+      const sheenX = clamp(((event.clientX - rect.left) / rect.width) * 100, 0, 100);
+      const sheenY = clamp(((event.clientY - rect.top) / rect.height) * 100, 0, 100);
 
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
       }
       rafRef.current = requestAnimationFrame(() => {
-        setSheen({
-          x: sheenX,
-          y: sheenY,
-          isHovered: true,
-        });
+        el.style.setProperty('--sheen-x', `${sheenX.toFixed(1)}%`);
+        el.style.setProperty('--sheen-y', `${sheenY.toFixed(1)}%`);
+        el.style.setProperty('--sheen-opacity', '1');
       });
     },
     [prefersReducedMotion],
@@ -117,17 +100,15 @@ export function ToolCard({
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
     }
-    setSheen({
-      x: 50,
-      y: 50,
-      isHovered: false,
-    });
+    if (cardRef.current) {
+      cardRef.current.style.setProperty('--sheen-opacity', '0');
+    }
   }, []);
 
   return (
     <motion.div
       variants={LANDING_ITEM_VARIANTS}
-      className="h-full"
+      className="cv-auto h-full"
     >
       <article
         ref={cardRef}
@@ -137,14 +118,15 @@ export function ToolCard({
           compact ? 'p-4' : 'p-6'
         }`}
       >
-        {/* Subtle radial cursor sheen */}
+        {/* Subtle radial cursor sheen via CSS custom properties (zero React re-renders) */}
         {!prefersReducedMotion && (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 transition-opacity duration-200"
             style={{
-              opacity: sheen.isHovered ? 1 : 0,
-              background: `radial-gradient(340px circle at ${sheen.x}% ${sheen.y}%, rgba(148, 163, 184, 0.08), transparent 65%)`,
+              opacity: 'var(--sheen-opacity, 0)',
+              background:
+                'radial-gradient(340px circle at var(--sheen-x, 50%) var(--sheen-y, 50%), rgba(148, 163, 184, 0.08), transparent 65%)',
             }}
           />
         )}
@@ -368,4 +350,4 @@ export function ToolCard({
       </article>
     </motion.div>
   );
-}
+});

@@ -1,0 +1,825 @@
+{
+ "name": "demo",
+ "total": 48.9,
+ "voice": {
+  "mode": "none"
+ },
+ "draft": false,
+ "scenes": [
+  {
+   "id": "hook",
+   "voice": "KoshAI curates ninety-eight AI tools and agents with hands-on playbooks and real upvotes.",
+   "start": 0.0,
+   "dur": 6.4,
+   "pre": 0.4,
+   "words": [
+    [
+     "KoshAI",
+     0.0,
+     0.408
+    ],
+    [
+     "curates",
+     0.443,
+     0.909
+    ],
+    [
+     "ninety-eight",
+     0.949,
+     1.706
+    ],
+    [
+     "AI",
+     1.772,
+     1.947
+    ],
+    [
+     "tools",
+     1.962,
+     2.311
+    ],
+    [
+     "and",
+     2.342,
+     2.575
+    ],
+    [
+     "agents",
+     2.595,
+     3.003
+    ],
+    [
+     "with",
+     3.038,
+     3.329
+    ],
+    [
+     "hands-on",
+     3.354,
+     3.878
+    ],
+    [
+     "playbooks",
+     3.924,
+     4.506
+    ],
+    [
+     "and",
+     4.557,
+     4.79
+    ],
+    [
+     "real",
+     4.81,
+     5.101
+    ],
+    [
+     "upvotes.",
+     5.127,
+     5.651
+    ]
+   ],
+   "audio": null
+  },
+  {
+   "id": "directory",
+   "voice": "Open the directory to browse by type, category, pricing, and stack filters.",
+   "start": 6.4,
+   "dur": 5.566666666666666,
+   "pre": 0.2,
+   "words": [
+    [
+     "Open",
+     0.0,
+     0.291
+    ],
+    [
+     "the",
+     0.316,
+     0.549
+    ],
+    [
+     "directory",
+     0.57,
+     1.152
+    ],
+    [
+     "to",
+     1.203,
+     1.377
+    ],
+    [
+     "browse",
+     1.392,
+     1.8
+    ],
+    [
+     "by",
+     1.835,
+     2.01
+    ],
+    [
+     "type,",
+     2.025,
+     2.375
+    ],
+    [
+     "category,",
+     2.485,
+     3.067
+    ],
+    [
+     "pricing,",
+     3.198,
+     3.722
+    ],
+    [
+     "and",
+     3.848,
+     4.081
+    ],
+    [
+     "stack",
+     4.101,
+     4.45
+    ],
+    [
+     "filters.",
+     4.481,
+     5.005
+    ]
+   ],
+   "audio": null
+  },
+  {
+   "id": "type-filter",
+   "voice": "Switch between all tools, just tools, or seventy-five autonomous agents.",
+   "start": 11.9667,
+   "dur": 5.3,
+   "pre": 0.2,
+   "words": [
+    [
+     "Switch",
+     0.0,
+     0.408
+    ],
+    [
+     "between",
+     0.443,
+     0.909
+    ],
+    [
+     "all",
+     0.949,
+     1.182
+    ],
+    [
+     "tools,",
+     1.203,
+     1.61
+    ],
+    [
+     "just",
+     1.726,
+     2.017
+    ],
+    [
+     "tools,",
+     2.042,
+     2.45
+    ],
+    [
+     "or",
+     2.565,
+     2.74
+    ],
+    [
+     "seventy-five",
+     2.755,
+     3.512
+    ],
+    [
+     "autonomous",
+     3.578,
+     4.218
+    ],
+    [
+     "agents.",
+     4.274,
+     4.74
+    ]
+   ],
+   "audio": null
+  },
+  {
+   "id": "category-filter",
+   "voice": "Filter by category \u2014 Coding & Dev leads with seventy entries.",
+   "start": 17.2667,
+   "dur": 4.5,
+   "pre": 0.2,
+   "words": [
+    [
+     "Filter",
+     0.0,
+     0.408
+    ],
+    [
+     "by",
+     0.443,
+     0.618
+    ],
+    [
+     "category",
+     0.633,
+     1.157
+    ],
+    [
+     "\u2014",
+     1.203,
+     1.319
+    ],
+    [
+     "Coding",
+     1.329,
+     1.737
+    ],
+    [
+     "&",
+     1.772,
+     1.889
+    ],
+    [
+     "Dev",
+     1.899,
+     2.132
+    ],
+    [
+     "leads",
+     2.152,
+     2.501
+    ],
+    [
+     "with",
+     2.532,
+     2.823
+    ],
+    [
+     "seventy",
+     2.848,
+     3.314
+    ],
+    [
+     "entries.",
+     3.354,
+     3.878
+    ]
+   ],
+   "audio": null
+  },
+  {
+   "id": "pricing-filter",
+   "voice": "Narrow by pricing \u2014 free, freemium, paid, or open source.",
+   "start": 21.7667,
+   "dur": 4.566666666666666,
+   "pre": 0.2,
+   "words": [
+    [
+     "Narrow",
+     0.0,
+     0.408
+    ],
+    [
+     "by",
+     0.443,
+     0.618
+    ],
+    [
+     "pricing",
+     0.633,
+     1.099
+    ],
+    [
+     "\u2014",
+     1.139,
+     1.256
+    ],
+    [
+     "free,",
+     1.266,
+     1.615
+    ],
+    [
+     "freemium,",
+     1.726,
+     2.308
+    ],
+    [
+     "paid,",
+     2.438,
+     2.788
+    ],
+    [
+     "or",
+     2.898,
+     3.073
+    ],
+    [
+     "open",
+     3.088,
+     3.379
+    ],
+    [
+     "source.",
+     3.405,
+     3.87
+    ]
+   ],
+   "audio": null
+  },
+  {
+   "id": "stack-filters",
+   "voice": "Stack filters surface open source, local models, MCP support, and interface types.",
+   "start": 26.3333,
+   "dur": 6.066666666666666,
+   "pre": 0.2,
+   "words": [
+    [
+     "Stack",
+     0.0,
+     0.349
+    ],
+    [
+     "filters",
+     0.38,
+     0.846
+    ],
+    [
+     "surface",
+     0.886,
+     1.352
+    ],
+    [
+     "open",
+     1.392,
+     1.684
+    ],
+    [
+     "source,",
+     1.709,
+     2.175
+    ],
+    [
+     "local",
+     2.295,
+     2.645
+    ],
+    [
+     "models,",
+     2.675,
+     3.141
+    ],
+    [
+     "MCP",
+     3.261,
+     3.494
+    ],
+    [
+     "support,",
+     3.514,
+     4.038
+    ],
+    [
+     "and",
+     4.164,
+     4.397
+    ],
+    [
+     "interface",
+     4.417,
+     4.999
+    ],
+    [
+     "types.",
+     5.05,
+     5.458
+    ]
+   ],
+   "audio": null
+  },
+  {
+   "id": "tool-card",
+   "voice": "Each card shows real community upvotes, pricing badge, and stack tags \u2014 no fake numbers.",
+   "start": 32.4,
+   "dur": 6.3,
+   "pre": 0.2,
+   "words": [
+    [
+     "Each",
+     0.0,
+     0.291
+    ],
+    [
+     "card",
+     0.316,
+     0.608
+    ],
+    [
+     "shows",
+     0.633,
+     0.982
+    ],
+    [
+     "real",
+     1.013,
+     1.304
+    ],
+    [
+     "community",
+     1.329,
+     1.911
+    ],
+    [
+     "upvotes,",
+     1.962,
+     2.486
+    ],
+    [
+     "pricing",
+     2.612,
+     3.077
+    ],
+    [
+     "badge,",
+     3.118,
+     3.526
+    ],
+    [
+     "and",
+     3.641,
+     3.874
+    ],
+    [
+     "stack",
+     3.894,
+     4.244
+    ],
+    [
+     "tags",
+     4.274,
+     4.565
+    ],
+    [
+     "\u2014",
+     4.59,
+     4.707
+    ],
+    [
+     "no",
+     4.717,
+     4.892
+    ],
+    [
+     "fake",
+     4.907,
+     5.198
+    ],
+    [
+     "numbers.",
+     5.223,
+     5.747
+    ]
+   ],
+   "audio": null
+  },
+  {
+   "id": "guide",
+   "voice": "Click through to a step-by-step playbook with copy-ready prompts and model roles.",
+   "start": 38.7,
+   "dur": 5.7,
+   "pre": 0.2,
+   "words": [
+    [
+     "Click",
+     0.0,
+     0.349
+    ],
+    [
+     "through",
+     0.38,
+     0.846
+    ],
+    [
+     "to",
+     0.886,
+     1.061
+    ],
+    [
+     "a",
+     1.076,
+     1.192
+    ],
+    [
+     "step-by-step",
+     1.203,
+     1.959
+    ],
+    [
+     "playbook",
+     2.025,
+     2.549
+    ],
+    [
+     "with",
+     2.595,
+     2.886
+    ],
+    [
+     "copy-ready",
+     2.911,
+     3.552
+    ],
+    [
+     "prompts",
+     3.608,
+     4.073
+    ],
+    [
+     "and",
+     4.114,
+     4.347
+    ],
+    [
+     "model",
+     4.367,
+     4.716
+    ],
+    [
+     "roles.",
+     4.747,
+     5.154
+    ]
+   ],
+   "audio": null
+  },
+  {
+   "id": "end",
+   "voice": "KoshAI \u2014 curated AI tools tested for real workflows.",
+   "start": 44.4,
+   "dur": 4.5,
+   "pre": 0.2,
+   "words": [
+    [
+     "KoshAI",
+     0.0,
+     0.408
+    ],
+    [
+     "\u2014",
+     0.443,
+     0.559
+    ],
+    [
+     "curated",
+     0.57,
+     1.035
+    ],
+    [
+     "AI",
+     1.076,
+     1.251
+    ],
+    [
+     "tools",
+     1.266,
+     1.615
+    ],
+    [
+     "tested",
+     1.646,
+     2.053
+    ],
+    [
+     "for",
+     2.089,
+     2.322
+    ],
+    [
+     "real",
+     2.342,
+     2.633
+    ],
+    [
+     "workflows.",
+     2.658,
+     3.299
+    ]
+   ],
+   "audio": null
+  }
+ ],
+ "captions": [
+  {
+   "text": "KoshAI curates ninety-eight AI tools and agents with",
+   "t0": 0.35000000000000003,
+   "t1": 3.704,
+   "scene": "hook"
+  },
+  {
+   "text": "hands-on playbooks and real upvotes.",
+   "t0": 3.704,
+   "t1": 6.4,
+   "scene": "hook"
+  },
+  {
+   "text": "Open the directory to browse by type,",
+   "t0": 6.550000000000001,
+   "t1": 9.035,
+   "scene": "directory"
+  },
+  {
+   "text": "category, pricing, and stack filters.",
+   "t0": 9.035,
+   "t1": 11.966666666666667,
+   "scene": "directory"
+  },
+  {
+   "text": "Switch between all tools, just tools,",
+   "t0": 12.116699999999998,
+   "t1": 14.681699999999998,
+   "scene": "type-filter"
+  },
+  {
+   "text": "or seventy-five autonomous agents.",
+   "t0": 14.681699999999998,
+   "t1": 17.2667,
+   "scene": "type-filter"
+  },
+  {
+   "text": "Filter by category \u2014 Coding & Dev leads with seventy entries.",
+   "t0": 17.4167,
+   "t1": 21.5947,
+   "scene": "category-filter"
+  },
+  {
+   "text": "Narrow by pricing \u2014 free, freemium,",
+   "t0": 21.9167,
+   "t1": 24.354699999999998,
+   "scene": "pricing-filter"
+  },
+  {
+   "text": "paid, or open source.",
+   "t0": 24.354699999999998,
+   "t1": 26.0867,
+   "scene": "pricing-filter"
+  },
+  {
+   "text": "Stack filters surface open source, local models,",
+   "t0": 26.4833,
+   "t1": 29.7443,
+   "scene": "stack-filters"
+  },
+  {
+   "text": "MCP support, and interface types.",
+   "t0": 29.7443,
+   "t1": 32.2413,
+   "scene": "stack-filters"
+  },
+  {
+   "text": "Each card shows real community upvotes,",
+   "t0": 32.550000000000004,
+   "t1": 35.162000000000006,
+   "scene": "tool-card"
+  },
+  {
+   "text": "pricing badge, and stack tags \u2014 no fake numbers.",
+   "t0": 35.162000000000006,
+   "t1": 38.699999999999996,
+   "scene": "tool-card"
+  },
+  {
+   "text": "Click through to a step-by-step playbook with copy-ready",
+   "t0": 38.85000000000001,
+   "t1": 42.458000000000006,
+   "scene": "guide"
+  },
+  {
+   "text": "prompts and model roles.",
+   "t0": 42.458000000000006,
+   "t1": 44.400000000000006,
+   "scene": "guide"
+  },
+  {
+   "text": "KoshAI \u2014 curated AI tools tested for real workflows.",
+   "t0": 44.550000000000004,
+   "t1": 48.149,
+   "scene": "end"
+  }
+ ],
+ "clicks": [
+  7.366666666666667,
+  13.3667,
+  14.233366666666665,
+  15.100033333333332,
+  18.0667,
+  23.633366666666667,
+  25.333366666666667,
+  27.19996666666667,
+  28.99996666666667,
+  29.866633333333333,
+  31.79996666666667,
+  34.166666666666664,
+  40.16666666666667
+ ],
+ "record": [
+  {
+   "id": "hook",
+   "planned": 6.4,
+   "actual": 6.4,
+   "action_time": 0.6,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 20.2
+  },
+  {
+   "id": "directory",
+   "planned": 5.5667,
+   "actual": 5.57,
+   "action_time": 1.6,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 15.2
+  },
+  {
+   "id": "type-filter",
+   "planned": 5.3,
+   "actual": 5.3,
+   "action_time": 3.37,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 18.6
+  },
+  {
+   "id": "category-filter",
+   "planned": 4.5,
+   "actual": 4.5,
+   "action_time": 2.03,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 12.4
+  },
+  {
+   "id": "pricing-filter",
+   "planned": 4.4333,
+   "actual": 4.57,
+   "action_time": 4.2,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 20
+  },
+  {
+   "id": "stack-filters",
+   "planned": 6,
+   "actual": 6.07,
+   "action_time": 5.7,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 41.1
+  },
+  {
+   "id": "tool-card",
+   "planned": 6.3,
+   "actual": 6.3,
+   "action_time": 4.5,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 33.7
+  },
+  {
+   "id": "guide",
+   "planned": 5.7,
+   "actual": 5.7,
+   "action_time": 2.3,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 22.9
+  },
+  {
+   "id": "end",
+   "planned": 4.5,
+   "actual": 4.5,
+   "action_time": 0.07,
+   "overrun": 0,
+   "warnings": [],
+   "error": null,
+   "wall_s": 11
+  }
+ ]
+}
